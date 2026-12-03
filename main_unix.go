@@ -1,4 +1,4 @@
-//go:build darwin
+//go:build darwin || linux
 
 package main
 
@@ -9,7 +9,6 @@ import (
 	"log"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"strings"
@@ -39,14 +38,14 @@ import (
 var assets embed.FS
 
 const (
-	darwinMinWindowWidth      = 960
-	darwinMinWindowHeight     = 600
-	darwinDefaultWindowWidth  = 1180
-	darwinDefaultWindowHeight = 780
-	darwinStartupLogsKept     = 5
+	unixMinWindowWidth      = 960
+	unixMinWindowHeight     = 600
+	unixDefaultWindowWidth  = 1180
+	unixDefaultWindowHeight = 780
+	unixStartupLogsKept     = 5
 )
 
-type darwinStartupDiagnostics struct {
+type unixStartupDiagnostics struct {
 	logPath         string
 	logFile         *os.File
 	logger          *slog.Logger
@@ -56,15 +55,15 @@ type darwinStartupDiagnostics struct {
 	showDialog      func(title, message string)
 }
 
-func rotateDarwinStartupLogs(logPath string) int {
+func rotateUnixStartupLogs(logPath string) int {
 	ext := filepath.Ext(logPath)
 	stem := strings.TrimSuffix(logPath, ext)
 	numbered := func(i int) string { return fmt.Sprintf("%s.%d%s", stem, i, ext) }
 	if _, err := os.Stat(logPath); err != nil {
 		return os.O_TRUNC
 	}
-	_ = os.Remove(numbered(darwinStartupLogsKept - 1))
-	for i := darwinStartupLogsKept - 2; i >= 1; i-- {
+	_ = os.Remove(numbered(unixStartupLogsKept - 1))
+	for i := unixStartupLogsKept - 2; i >= 1; i-- {
 		_ = os.Rename(numbered(i), numbered(i+1))
 	}
 	if err := os.Rename(logPath, numbered(1)); err != nil {
@@ -73,14 +72,14 @@ func rotateDarwinStartupLogs(logPath string) int {
 	return os.O_TRUNC
 }
 
-func initDarwinStartupDiagnostics(debugMode bool) *darwinStartupDiagnostics {
+func initUnixStartupDiagnostics(debugMode bool) *unixStartupDiagnostics {
 	logPath := apppath.StartupLogPath()
 	_ = os.MkdirAll(filepath.Dir(logPath), 0o755)
 	writers := []io.Writer{os.Stderr}
 	var logFile *os.File
 	// Finder-launched apps have no terminal; retain backend errors locally so
 	// authentication and runtime failures can be diagnosed without logging credentials.
-	file, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|rotateDarwinStartupLogs(logPath), 0o600)
+	file, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|rotateUnixStartupLogs(logPath), 0o600)
 	if err == nil {
 		logFile = file
 		writers = append(writers, file)
@@ -93,12 +92,12 @@ func initDarwinStartupDiagnostics(debugMode bool) *darwinStartupDiagnostics {
 	if debugMode {
 		level = slog.LevelDebug
 	}
-	diag := &darwinStartupDiagnostics{
+	diag := &unixStartupDiagnostics{
 		logPath:    logPath,
 		logFile:    logFile,
 		logger:     slog.New(slog.NewTextHandler(logWriter, &slog.HandlerOptions{Level: level})),
 		debugMode:  debugMode,
-		showDialog: showDarwinStartupFailureDialog,
+		showDialog: showUnixStartupFailureDialog,
 	}
 	if err != nil {
 		log.Printf("[startup] failed to open startup log %s: %v", logPath, err)
@@ -108,14 +107,14 @@ func initDarwinStartupDiagnostics(debugMode bool) *darwinStartupDiagnostics {
 	return diag
 }
 
-func (s *darwinStartupDiagnostics) Logger() *slog.Logger {
+func (s *unixStartupDiagnostics) Logger() *slog.Logger {
 	if s == nil {
 		return nil
 	}
 	return s.logger
 }
 
-func (s *darwinStartupDiagnostics) Close() {
+func (s *unixStartupDiagnostics) Close() {
 	if s == nil || s.logFile == nil {
 		return
 	}
@@ -123,21 +122,21 @@ func (s *darwinStartupDiagnostics) Close() {
 	_ = s.logFile.Close()
 }
 
-func (s *darwinStartupDiagnostics) flush() {
+func (s *unixStartupDiagnostics) flush() {
 	if s == nil || s.logFile == nil {
 		return
 	}
 	_ = s.logFile.Sync()
 }
 
-func (s *darwinStartupDiagnostics) MarkStartupComplete() {
+func (s *unixStartupDiagnostics) MarkStartupComplete() {
 	if s == nil {
 		return
 	}
 	s.startupComplete.Store(true)
 }
 
-func (s *darwinStartupDiagnostics) HandleError(source string, err error) {
+func (s *unixStartupDiagnostics) HandleError(source string, err error) {
 	if err == nil {
 		return
 	}
@@ -153,13 +152,13 @@ func (s *darwinStartupDiagnostics) HandleError(source string, err error) {
 	s.reportOnce.Do(func() {
 		s.flush()
 		if s.showDialog != nil {
-			s.showDialog(darwinStartupFailureTitle(), darwinStartupFailureMessage(s.logPath))
+			s.showDialog(unixStartupFailureTitle(), unixStartupFailureMessage(s.logPath))
 		}
 		s.flush()
 	})
 }
 
-func (s *darwinStartupDiagnostics) HandlePanic(source string, err error, stackTrace string) {
+func (s *unixStartupDiagnostics) HandlePanic(source string, err error, stackTrace string) {
 	if err == nil {
 		err = fmt.Errorf("unknown panic")
 	}
@@ -176,20 +175,20 @@ func (s *darwinStartupDiagnostics) HandlePanic(source string, err error, stackTr
 	}
 	s.reportOnce.Do(func() {
 		if s.showDialog != nil {
-			s.showDialog(darwinStartupFailureTitle(), darwinStartupFailureMessage(s.logPath))
+			s.showDialog(unixStartupFailureTitle(), unixStartupFailureMessage(s.logPath))
 		}
 		s.flush()
 	})
 }
 
-func darwinStartupFailureTitle() string {
+func unixStartupFailureTitle() string {
 	if oslang.IsChineseUI() {
 		return "LeviLauncher - 启动失败"
 	}
 	return "LeviLauncher - Startup Failed"
 }
 
-func darwinStartupFailureMessage(logPath string) string {
+func unixStartupFailureMessage(logPath string) string {
 	if strings.TrimSpace(logPath) == "" {
 		logPath = "Unavailable"
 	}
@@ -199,21 +198,14 @@ func darwinStartupFailureMessage(logPath string) string {
 	return fmt.Sprintf("LeviLauncher failed to start.\n\nPlease attach startup.log when opening a GitHub issue.\n\nLog path:\n%s", logPath)
 }
 
-func showDarwinStartupFailureDialog(title, message string) {
-	script := `on run argv
-display alert (item 1 of argv) message (item 2 of argv) as critical
-end run`
-	_ = exec.Command("/usr/bin/osascript", "-e", script, "--", title, message).Run()
-}
-
-func darwinPanicErrorValue(v any) error {
+func unixPanicErrorValue(v any) error {
 	if err, ok := v.(error); ok {
 		return err
 	}
 	return fmt.Errorf("%v", v)
 }
 
-func parseDarwinArgs(args []string) (autoLaunchVersion string, debugMode bool) {
+func parseUnixArgs(args []string) (autoLaunchVersion string, debugMode bool) {
 	for _, arg := range args {
 		low := strings.ToLower(strings.TrimSpace(arg))
 		switch low {
@@ -230,7 +222,7 @@ func parseDarwinArgs(args []string) (autoLaunchVersion string, debugMode bool) {
 	return autoLaunchVersion, debugMode
 }
 
-func darwinDeepLinkFromArgs(args []string) (*deeplink.Request, error) {
+func unixDeepLinkFromArgs(args []string) (*deeplink.Request, error) {
 	raw, ok := deeplink.FromArgs(args)
 	if !ok {
 		return nil, nil
@@ -242,19 +234,19 @@ func darwinDeepLinkFromArgs(args []string) (*deeplink.Request, error) {
 	return &r, nil
 }
 
-func resolveDarwinWindowSize(cfg config.AppConfig) (width, height int, persistInitial bool) {
-	width = darwinDefaultWindowWidth
-	height = darwinDefaultWindowHeight
+func resolveUnixWindowSize(cfg config.AppConfig) (width, height int, persistInitial bool) {
+	width = unixDefaultWindowWidth
+	height = unixDefaultWindowHeight
 	if cfg.WindowWidth > 0 {
-		if cfg.WindowWidth < darwinMinWindowWidth {
-			width = darwinMinWindowWidth
+		if cfg.WindowWidth < unixMinWindowWidth {
+			width = unixMinWindowWidth
 		} else {
 			width = cfg.WindowWidth
 		}
 	}
 	if cfg.WindowHeight > 0 {
-		if cfg.WindowHeight < darwinMinWindowHeight {
-			height = darwinMinWindowHeight
+		if cfg.WindowHeight < unixMinWindowHeight {
+			height = unixMinWindowHeight
 		} else {
 			height = cfg.WindowHeight
 		}
@@ -262,7 +254,7 @@ func resolveDarwinWindowSize(cfg config.AppConfig) (width, height int, persistIn
 	return width, height, cfg.WindowWidth == 0 || cfg.WindowHeight == 0
 }
 
-func handleDarwinSecondInstanceArgs(args []string, deliverLink func(string) error, launchVersion func(string), focus func()) {
+func handleUnixSecondInstanceArgs(args []string, deliverLink func(string) error, launchVersion func(string), focus func()) {
 	if raw, ok := deeplink.FromArgs(args); ok {
 		if err := deliverLink(raw); err != nil {
 			log.Printf("Ignored second-instance levilauncher:// link: %v", err)
@@ -270,7 +262,7 @@ func handleDarwinSecondInstanceArgs(args []string, deliverLink func(string) erro
 		focus()
 		return
 	}
-	autoLaunch, _ := parseDarwinArgs(args)
+	autoLaunch, _ := parseUnixArgs(args)
 	if autoLaunch != "" {
 		if errCode := versionlaunch.ValidateLaunchName(autoLaunch); errCode != "" {
 			log.Printf("Rejected second-instance launch payload %q: %s", autoLaunch, errCode)
@@ -294,22 +286,22 @@ func main() {
 		}
 	}
 
-	autoLaunchVersion, debugMode := parseDarwinArgs(os.Args[1:])
+	autoLaunchVersion, debugMode := parseUnixArgs(os.Args[1:])
 	if err := apppath.EnsureDirs(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 
-	diagnostics := initDarwinStartupDiagnostics(debugMode)
+	diagnostics := initUnixStartupDiagnostics(debugMode)
 	defer diagnostics.Close()
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			diagnostics.HandlePanic("main", darwinPanicErrorValue(recovered), string(debug.Stack()))
+			diagnostics.HandlePanic("main", unixPanicErrorValue(recovered), string(debug.Stack()))
 			os.Exit(2)
 		}
 	}()
 
-	deepLink, deepLinkErr := darwinDeepLinkFromArgs(os.Args[1:])
+	deepLink, deepLinkErr := unixDeepLinkFromArgs(os.Args[1:])
 	if deepLinkErr != nil {
 		log.Printf("[startup] ignored the levilauncher:// link: %v", deepLinkErr)
 	}
@@ -339,13 +331,15 @@ func main() {
 		logLevel = slog.LevelDebug
 	}
 
-	// macOS loads the Dock icon from the app bundle.
+	// macOS loads the Dock icon from the app bundle; Linux from the
+	// AppImage's desktop entry, matched by the program name.
 	a := application.New(application.Options{
 		Name:        "LeviLauncher",
 		Logger:      diagnostics.Logger(),
 		LogLevel:    logLevel,
 		Description: "Minecraft Bedrock launcher",
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Linux:       application.LinuxOptions{ProgramName: linuxProgramName},
 		Server:      application.ServerOptions{WriteTimeout: 30 * time.Minute},
 		ErrorHandler: func(err error) {
 			diagnostics.HandleError("Wails error", err)
@@ -387,7 +381,7 @@ func main() {
 						return
 					}
 				}
-				handleDarwinSecondInstanceArgs(
+				handleUnixSecondInstanceArgs(
 					data.Args,
 					func(raw string) error {
 						_, err := deeplink.Default.DeliverRaw(raw)
@@ -424,7 +418,7 @@ func main() {
 	mc.StartupEssential()
 	mc.RecordLauncherStart()
 
-	winW, winH, persistInitial := resolveDarwinWindowSize(c)
+	winW, winH, persistInitial := resolveUnixWindowSize(c)
 	if persistInitial {
 		_ = config.Update(func(c *config.AppConfig) {
 			c.WindowWidth = winW
@@ -432,19 +426,19 @@ func main() {
 		})
 	}
 
-	w := a.Window.NewWithOptions(application.WebviewWindowOptions{
+	w := a.Window.NewWithOptions(platformWindowOptions(application.WebviewWindowOptions{
 		Name:      "main",
 		Title:     "LeviLauncher",
 		Width:     winW,
 		Height:    winH,
-		MinWidth:  darwinMinWindowWidth,
-		MinHeight: darwinMinWindowHeight,
+		MinWidth:  unixMinWindowWidth,
+		MinHeight: unixMinWindowHeight,
 		Mac: application.MacWindow{
 			TitleBar: application.MacTitleBarHiddenInsetUnified,
 		},
 		URL:            "/",
 		EnableFileDrop: true,
-	})
+	}))
 
 	w.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		files := event.Context().DroppedFiles()
@@ -462,7 +456,7 @@ func main() {
 	})
 
 	var deferredStartupOnce sync.Once
-	w.OnWindowEvent(events.Mac.WebViewDidFinishNavigation, func(_ *application.WindowEvent) {
+	w.OnWindowEvent(webviewReadyEvent, func(_ *application.WindowEvent) {
 		diagnostics.MarkStartupComplete()
 		deferredStartupOnce.Do(func() {
 			go func() {
@@ -496,11 +490,11 @@ func main() {
 		if curW <= 0 || curH <= 0 {
 			return
 		}
-		if curW < darwinMinWindowWidth {
-			curW = darwinMinWindowWidth
+		if curW < unixMinWindowWidth {
+			curW = unixMinWindowWidth
 		}
-		if curH < darwinMinWindowHeight {
-			curH = darwinMinWindowHeight
+		if curH < unixMinWindowHeight {
+			curH = unixMinWindowHeight
 		}
 		if err := config.Update(func(c *config.AppConfig) {
 			c.WindowWidth = curW

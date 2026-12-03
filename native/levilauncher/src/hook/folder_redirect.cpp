@@ -6,7 +6,7 @@
 #include <cstring>
 #include <roapi.h>
 #include <system_error>
-#include <windows.storage.h>
+#include "winrt_mingw.h"
 #include <wrl/client.h>
 #include <wrl/wrappers/corewrappers.h>
 

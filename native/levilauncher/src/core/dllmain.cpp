@@ -5,7 +5,7 @@
 #include "../hook/winrt_activation.h"
 #include "../utils/windows_paths.h"
 #include "logger.h"
-#include <Windows.h>
+#include <windows.h>
 #include <cstdio>
 #include <memory>
 

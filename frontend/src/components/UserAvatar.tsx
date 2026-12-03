@@ -15,13 +15,14 @@ import {
 import * as userService from "bindings/github.com/liteldev/LeviLauncher/internal/app/userservice";
 import { useStartupInteractive } from "@/utils/startupState";
 import { useProcessElevation } from "@/hooks/useProcessElevation";
-import { Browser, Events, System } from "@wailsio/runtime";
+import { Browser, Events } from "@wailsio/runtime";
 import { FiActivity, FiExternalLink } from "react-icons/fi";
 import { OPEN_ACCOUNT_EVENT, useDiagnostics } from "@/utils/DiagnosticsContext";
 import { publishLicenses } from "@/utils/licenseStore";
 import { faqUrl, licenseInsight, type LicenseState } from "@/utils/troubleshoot";
 import type { FaqId } from "@/utils/faqEntries";
 import { UnifiedModal } from "@/components/UnifiedModal";
+import { usesWine } from "@/utils/platform";
 
 type BrowserCode = { requestID: string; userCode: string; verificationURL: string; expiresIn: number };
 
@@ -104,7 +105,7 @@ export const UserAvatar = () => {
           onClick={(event) => {
             // WKWebView does not open target=_blank links in a browser.
             // Keep the existing WebView2/server behaviour on Windows.
-            if (!System.IsMac()) return;
+            if (!usesWine()) return;
             event.preventDefault();
             if (!browserCode) return;
             void Browser.OpenURL(browserCode.verificationURL).catch(() => {
@@ -115,7 +116,7 @@ export const UserAvatar = () => {
           }}
         >打开微软验证页面</a>
         <p className="text-sm text-muted">完成后此窗口会自动关闭。代码约 {Math.ceil((browserCode?.expiresIn || 0) / 60)} 分钟内有效。</p>
-        {!System.IsMac() && (
+        {!usesWine() && (
           <p className="text-xs text-muted">兼容模式的登录凭据仅保留到启动器关闭。游戏安装授权将另行检查。</p>
         )}
       </div>
@@ -596,7 +597,7 @@ export const UserAvatar = () => {
               <p className="mt-3 text-xs text-muted">{t("app.administrator_description")}</p>
             )}
             <div className="mt-3 flex justify-end gap-2">
-              {System.IsMac() && (
+              {usesWine() && (
                 <Button size="sm" variant="ghost" isPending={signingOut} isDisabled={signingIn} onPress={() => void signOut()}>
                   {t("useravatar.sign_out")}
                 </Button>

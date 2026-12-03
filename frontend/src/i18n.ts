@@ -3,6 +3,7 @@ import type { BackendModule } from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { normalizeLanguage } from "@/utils/i18nUtils";
+import { System } from "@wailsio/runtime";
 
 const localeLoaders = {
   en_US: () => import("@/assets/locales/en_US.json"),
@@ -82,6 +83,29 @@ const syncDocumentLanguage = (language: string) => {
   document.documentElement.lang = resolveLocale(language).replace("_", "-");
 };
 
+type LocaleTree = { [key: string]: string | LocaleTree };
+
+// Overlays `patch` onto `base`, returning a new tree.
+const mergeLocale = (base: LocaleTree, patch: LocaleTree): LocaleTree => {
+  const merged: LocaleTree = { ...base };
+  for (const [key, value] of Object.entries(patch)) {
+    const current = merged[key];
+    merged[key] =
+      typeof value === "object" && typeof current === "object"
+        ? mergeLocale(current, value)
+        : value;
+  }
+  return merged;
+};
+
+const isLinux = () => {
+  try {
+    return System.IsLinux();
+  } catch {
+    return false;
+  }
+};
+
 const localeBackend: BackendModule = {
   type: "backend",
   init: () => {},
@@ -89,8 +113,15 @@ const localeBackend: BackendModule = {
     const locale = resolveLocale(language);
 
     localeLoaders[locale]()
-      .then((module) => {
-        callback(null, module.default);
+      .then(async (module) => {
+        // Strings that name macOS runtimes (MetalSharp, Rosetta) are
+        // replaced on Linux, where the managed runtime is GDK-Proton.
+        if (!isLinux()) return module.default;
+        const overrides = await import("@/assets/locales/linux_overrides.json");
+        return mergeLocale(module.default as LocaleTree, overrides.default as LocaleTree);
+      })
+      .then((resources) => {
+        callback(null, resources);
       })
       .catch((error) => {
         callback(error, null);

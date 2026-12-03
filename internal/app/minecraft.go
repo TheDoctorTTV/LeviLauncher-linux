@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -317,6 +318,11 @@ func (a *Minecraft) CacheClean() string {
 func (a *Minecraft) StartupEssential() {
 	a.ctx = application.Get().Context()
 
+	// The Linux AppImage's AppRun sets the working directory itself: the
+	// bundled WebKit finds its helper processes relative to it.
+	if runtime.GOOS == "linux" && os.Getenv("APPDIR") != "" {
+		return
+	}
 	exePath, _ := os.Executable()
 	exeDir := filepath.Dir(exePath)
 	os.Chdir(exeDir)

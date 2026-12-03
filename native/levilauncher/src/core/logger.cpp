@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "logger.h"
 #include "../utils/windows_paths.h"
-#include <Windows.h>
+#include <windows.h>
 
 namespace levi {
 void write_log(LogLevel level, std::string_view message) noexcept {

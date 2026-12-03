@@ -27,6 +27,7 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
   const lastSavedRef = React.useRef<Settings | null>(null);
   const saveSeqRef = React.useRef(0);
   const disabled = loading || locked;
+  const linux = System.IsLinux();
 
   const reportError = (failure: unknown) => setError(failure instanceof Error ? failure.message : String(failure));
 
@@ -178,7 +179,7 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
         onChange={(value) => changePathDraft(field, value)}
         isDisabled={disabled}
       >
-        <Label>{t(`settings.wine.${field}`)}</Label>
+        <Label>{t(linux && field === "app" ? "settings.wine.app_linux" : `settings.wine.${field}`)}</Label>
         <Input
           spellCheck={false}
           onBlur={commitPathDraft}
@@ -198,13 +199,15 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
 
   const mac = System.IsMac();
   const metalSharp = settings?.runtime === "metalsharp";
+  const proton = linux && settings?.runtime === "proton";
   const d3dMetalVersions = settings?.d3dMetalVersions?.length ? settings.d3dMetalVersions : ["auto"];
   const hasBundledD3DMetal = metalSharp && d3dMetalVersions.length > 1;
   const effectiveGraphics = metalSharp && settings?.graphics === "auto"
     ? (hasBundledD3DMetal ? "d3dmetal" : "mullion")
     : settings?.graphics;
   const isD3DMetal = metalSharp && effectiveGraphics === "d3dmetal";
-  const supportsGraphicsTuning = metalSharp && ["mullion", "d3dmetal", "vkd3d"].includes(effectiveGraphics || "");
+  const supportsGraphicsTuning = (metalSharp && ["mullion", "d3dmetal", "vkd3d"].includes(effectiveGraphics || "")) ||
+    (proton && effectiveGraphics !== "wined3d");
   const enableRayTracing = !!settings?.enableRayTracing;
   const effectiveRayTracing = supportsGraphicsTuning && enableRayTracing;
   const selectedD3DMetalVersion = settings?.d3dMetalVersion && settings.d3dMetalVersion !== "auto"
@@ -217,7 +220,8 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
   // MetalFX Temporal (NGX/DLSS) is only active in Minecraft Bedrock while Ray Tracing is enabled.
   const effectiveDlss = effectiveRayTracing && !!settings?.enableDlss;
   const supportsSpatialScale = supportsGraphicsTuning && !d3dMetal4 && !effectiveDlss;
-  const graphics = metalSharp ? ["auto", "d3dmetal", "mullion", "vkd3d", "wined3d"] : ["auto", "d3dmetal", "wined3d"];
+  const graphics = linux ? ["auto", "wined3d"]
+    : metalSharp ? ["auto", "d3dmetal", "mullion", "vkd3d", "wined3d"] : ["auto", "d3dmetal", "wined3d"];
   const showD3DMetalVersion = isD3DMetal && d3dMetalVersions.length > 1;
   const maxFps = settings?.maxFps ?? 0;
   const frameRates = [...new Set([0, 30, 60, 90, 120, 144, 165, 240, maxFps])].sort((a, b) => a - b);
@@ -358,9 +362,11 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           {selectField("graphics", settings.graphics, graphics.map((id) => ({
             id,
-            label: t(metalSharp && id === "auto"
-              ? (hasBundledD3DMetal ? "settings.wine.graphics_auto_metalsharp" : "settings.wine.graphics_auto_mullion")
-              : `settings.wine.graphics_${id}`),
+            label: t(proton && id === "auto"
+              ? "settings.wine.graphics_auto_proton"
+              : metalSharp && id === "auto"
+                ? (hasBundledD3DMetal ? "settings.wine.graphics_auto_metalsharp" : "settings.wine.graphics_auto_mullion")
+                : `settings.wine.graphics_${id}`),
           })), (nextGraphics) => applyImmediate({ graphics: nextGraphics }))}
           {showD3DMetalVersion && selectField("d3dmetal_version", settings.d3dMetalVersion || "auto", d3dMetalVersions.map((id) => ({
             id,
@@ -377,6 +383,43 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
         </div>
         {mac && metalSharp && vsync === "off" && maxFps === 0 && (
           <p className="-mt-1 text-xs leading-relaxed text-muted">{t("settings.wine.vsync_off_tip")}</p>
+        )}
+
+        {/* Linux: Vulkan renderer options of the Proton build */}
+        {linux && (
+          <div className="flex min-w-0 flex-col gap-3">
+            {supportsGraphicsTuning ? (
+              <ul className="divide-y divide-border/60 rounded-xl border border-border/70 px-4">
+                {switchRow(
+                  "ray_tracing",
+                  "settings.wine.ray_tracing",
+                  "settings.wine.linux_ray_tracing_desc",
+                  !!settings.enableRayTracing,
+                  false,
+                  (enableRayTracing) => applyImmediate({ enableRayTracing, ...(enableRayTracing ? {} : { enableDlss: false }) }),
+                )}
+                {!!settings.enableRayTracing && switchRow(
+                  "dlss",
+                  "settings.wine.dlss",
+                  "settings.wine.linux_dlss_desc",
+                  !!settings.enableDlss,
+                  false,
+                  (enableDlss) => applyImmediate({ enableDlss }),
+                  true,
+                )}
+                {switchRow(
+                  "metal_hud",
+                  "settings.wine.linux_hud",
+                  "settings.wine.linux_hud_desc",
+                  !!settings.metalHud,
+                  false,
+                  (metalHud) => applyImmediate({ metalHud }),
+                )}
+              </ul>
+            ) : (
+              <p className="text-xs leading-relaxed text-muted">{t("settings.wine.proton_options")}</p>
+            )}
+          </div>
         )}
 
         {/* Display, Ray Tracing & Upscaling (contextual — only active options shown) */}
@@ -534,7 +577,7 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
                     id,
                     label: t(`settings.wine.thread_qos_${id}`),
                   })), (nextQos) => applyImmediate({ threadQos: nextQos }))}
-                  {!metalSharp && selectField("sync", settings.sync, ["auto", "msync", "esync", "none"].map((id) => ({
+                  {!metalSharp && selectField("sync", settings.sync, (linux ? ["auto", "ntsync", "fsync", "esync", "none"] : ["auto", "msync", "esync", "none"]).map((id) => ({
                     id,
                     label: t(`settings.wine.sync_${id}`),
                   })), (sync) => applyImmediate({ sync }))}
@@ -636,7 +679,7 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
                 <LuChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted group-open/paths:rotate-180" />
               </summary>
               <div className="grid min-w-0 gap-3 border-t border-border/60 px-3 py-3">
-                {mac && pathField("app")}
+                {(mac || linux) && pathField("app")}
                 {pathField("executable")}
                 {pathField("prefix")}
               </div>

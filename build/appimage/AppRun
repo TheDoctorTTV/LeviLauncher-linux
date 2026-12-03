@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# AppRun for the LeviLauncher AppImage. build-appimage.sh installs it.
+set -u
+
+HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+export APPDIR="${APPDIR:-$HERE}"
+
+# Record the host's values before the bundle overrides them. The launcher puts
+# them back for everything it starts on the host (Wine, file managers,
+# terminals): see internal/linuxdesktop. Keep this list in step with it.
+for name in LD_LIBRARY_PATH LD_PRELOAD GTK_PATH GTK_EXE_PREFIX GTK_DATA_PREFIX GTK_IM_MODULE_FILE \
+	GTK_THEME GDK_BACKEND GDK_PIXBUF_MODULE_FILE GDK_PIXBUF_MODULEDIR GIO_MODULE_DIR \
+	GIO_EXTRA_MODULES GSETTINGS_SCHEMA_DIR GI_TYPELIB_PATH GST_PLUGIN_SYSTEM_PATH \
+	GST_PLUGIN_SYSTEM_PATH_1_0 GST_PLUGIN_SCANNER WEBKIT_EXEC_PATH WEBKIT_INJECTED_BUNDLE_PATH \
+	PYTHONHOME PYTHONPATH PATH XDG_DATA_DIRS XDG_CONFIG_DIRS; do
+	if [ -n "${!name+x}" ]; then
+		export "LEVI_HOST_$name=${!name}"
+	fi
+done
+
+# linuxdeploy-plugin-gtk's hook: bundled GTK modules, schemas and pixbuf loaders.
+for hook in "$APPDIR"/apprun-hooks/*.sh; do
+	# shellcheck source=/dev/null
+	[ -f "$hook" ] && source "$hook"
+done
+
+# The hook forces X11; a backend the user chose still wins.
+if [ -n "${LEVI_HOST_GDK_BACKEND:-}" ]; then
+	export GDK_BACKEND="$LEVI_HOST_GDK_BACKEND"
+fi
+
+# glib-networking, so WebKit can load https:// content.
+export GIO_MODULE_DIR="$APPDIR/usr/lib/gio/modules"
+export PATH="$APPDIR/usr/bin:$PATH"
+
+# The bundled libwebkit2gtk looks for WebKitWebProcess and WebKitNetworkProcess
+# under "././/lib/<multiarch>/webkit2gtk-4.1", relative to the working
+# directory, so the launcher runs from usr/.
+cd "$APPDIR/usr" || exit 1
+exec "$APPDIR/usr/bin/levilauncher" "$@"

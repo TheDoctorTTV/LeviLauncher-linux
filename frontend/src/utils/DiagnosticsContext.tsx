@@ -1,6 +1,6 @@
 import React from "react";
 import { toast } from "@heroui/react";
-import { Browser, System } from "@wailsio/runtime";
+import { Browser } from "@wailsio/runtime";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import * as minecraft from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
@@ -9,6 +9,7 @@ import { ROUTES } from "@/constants/routes";
 import type { DiagnosticTopic, FixActionId } from "@/utils/troubleshoot";
 import { GetLogsDir } from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
 import { openDirectory, showDirectoryOpenError } from "@/utils/explorer";
+import { usesWine } from "@/utils/platform";
 
 const DiagnosticsModal = React.lazy(() =>
   import("@/components/DiagnosticsModal").then((m) => ({ default: m.DiagnosticsModal })),
@@ -128,7 +129,7 @@ const WINDOWS_ACTIONS: ReadonlySet<FixActionId> = new Set([
 ]);
 
 export const isFixActionAvailable = (action: FixActionId): boolean =>
-  action === "open_wine_settings" ? System.IsMac() : !System.IsMac() || !WINDOWS_ACTIONS.has(action);
+  action === "open_wine_settings" ? usesWine() : !usesWine() || !WINDOWS_ACTIONS.has(action);
 
 // useFixAction returns the handler for a troubleshooting step's button.
 // "diagnose" opens diagnostics for the given request.

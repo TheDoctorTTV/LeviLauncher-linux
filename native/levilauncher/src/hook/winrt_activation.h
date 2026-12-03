@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "iat_hook.h"
-#include <Windows.h>
+#include <windows.h>
 #include <filesystem>
 #include <roapi.h>
 

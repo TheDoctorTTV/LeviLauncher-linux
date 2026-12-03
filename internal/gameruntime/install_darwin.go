@@ -5,40 +5,28 @@ package gameruntime
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/liteldev/LeviLauncher/internal/apppath"
-	"github.com/liteldev/LeviLauncher/internal/downloader"
 	"github.com/liteldev/LeviLauncher/internal/fsx"
 	"github.com/liteldev/LeviLauncher/internal/pkgcore/fetch"
 	"github.com/liteldev/LeviLauncher/internal/types"
-	"github.com/liteldev/LeviLauncher/internal/utils"
 )
 
 const (
-	defaultWineProxy     = "https://gh-proxy.org/https://github.com"
 	defaultMetalSharpTag = "v10.5"
 )
-
-type runtimeAsset struct {
-	stage, name, url, sha string
-}
 
 var (
 	metalSharpReleasesURL = "https://api.github.com/repos/metalsharp/MetalSharp-Wine/releases?per_page=20"
@@ -50,20 +38,6 @@ var (
 		sha:   "afd91deb8e745a952f84bc525995bc2d14921a2a999c72fc1790a3cdfa215655",
 	}
 )
-
-type githubReleaseDTO struct {
-	TagName     string `json:"tag_name"`
-	Name        string `json:"name"`
-	Draft       bool   `json:"draft"`
-	Prerelease  bool   `json:"prerelease"`
-	PublishedAt string `json:"published_at"`
-	Assets      []struct {
-		Name               string `json:"name"`
-		Size               int64  `json:"size"`
-		Digest             string `json:"digest"`
-		BrowserDownloadURL string `json:"browser_download_url"`
-	} `json:"assets"`
-}
 
 func fallbackMetalSharpRelease() types.WineRuntimeRelease {
 	version := normalizeMetalSharpVersion(defaultMetalSharpTag)
@@ -77,53 +51,6 @@ func fallbackMetalSharpRelease() types.WineRuntimeRelease {
 		SHA256:      metalSharpAsset.sha,
 		IsLatest:    true,
 	}
-}
-
-func isValidSHA256Hex(raw string) bool {
-	if len(raw) != 64 {
-		return false
-	}
-	_, err := hex.DecodeString(raw)
-	return err == nil
-}
-
-func parseGitHubAssetDigest(digest string) string {
-	digest = strings.TrimSpace(digest)
-	if !strings.HasPrefix(strings.ToLower(digest), "sha256:") {
-		return ""
-	}
-	sum := strings.ToLower(strings.TrimSpace(digest[len("sha256:"):]))
-	if !isValidSHA256Hex(sum) {
-		return ""
-	}
-	return sum
-}
-
-func parseSHA256Sums(content, filename string) string {
-	target := strings.TrimSpace(filename)
-	if target == "" {
-		return ""
-	}
-	for _, line := range strings.Split(content, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			continue
-		}
-		sum := strings.ToLower(fields[0])
-		if !isValidSHA256Hex(sum) {
-			continue
-		}
-		name := strings.TrimPrefix(fields[1], "*")
-		name = strings.TrimPrefix(name, "./")
-		if name == target {
-			return sum
-		}
-	}
-	return ""
 }
 
 func parseMetalSharpReleases(body []byte) ([]types.WineRuntimeRelease, error) {
@@ -278,55 +205,6 @@ func resolveMetalSharpAsset(ctx context.Context, targetTag string, downloadSetti
 	return runtimeAsset{}, errors.New("ERR_WINE_RELEASE_NOT_FOUND")
 }
 
-func downloadSettingsPath() string { return filepath.Join(apppath.ConfigDir(), "wine-download.json") }
-
-func LoadDownloadSettings() (types.WineDownloadSettings, error) {
-	defaults := types.WineDownloadSettings{GithubProxy: defaultWineProxy}
-	data, err := os.ReadFile(downloadSettingsPath())
-	if os.IsNotExist(err) {
-		defaults.Mirror = utils.IsMirrorEnabled()
-		return defaults, nil
-	}
-	if err != nil {
-		return defaults, err
-	}
-	if err := json.Unmarshal(data, &defaults); err != nil {
-		return defaults, err
-	}
-	return defaults, nil
-}
-
-func mainlandLocale(locale string) bool {
-	return utils.IsMainlandChinaLocale(locale)
-}
-
-func SaveDownloadSettings(settings types.WineDownloadSettings) error {
-	raw := strings.TrimRight(strings.TrimSpace(settings.GithubProxy), "/")
-	if raw == "" {
-		raw = defaultWineProxy
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
-		(u.Scheme != "https" && u.Scheme != "http") {
-		return errors.New("ERR_WINE_INVALID_GITHUB_PROXY")
-	}
-	if u.Path == "" {
-		host := strings.ToLower(u.Hostname())
-		for _, fullURLHost := range []string{"gh-proxy.org", "ghproxy.vip", "gh.bibk.top"} {
-			if host == fullURLHost || strings.HasSuffix(host, "."+fullURLHost) {
-				raw += "/https://github.com"
-				break
-			}
-		}
-	}
-	settings.GithubProxy = raw
-	data, err := json.MarshalIndent(settings, "", "  ")
-	if err != nil {
-		return err
-	}
-	return fsx.WriteFileAtomic(downloadSettingsPath(), data, 0600)
-}
-
 func NeedsRosetta(ctx context.Context) bool {
 	if !appleSilicon() {
 		return false
@@ -441,30 +319,6 @@ func compareMetalSharpVersions(a, b string) int {
 	return strings.Compare(normalizeMetalSharpVersion(a), normalizeMetalSharpVersion(b))
 }
 
-func directorySizeBytes(root string) int64 {
-	var total int64
-	_ = filepath.WalkDir(root, func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
-			return nil
-		}
-		if info, infoErr := entry.Info(); infoErr == nil {
-			total += info.Size()
-		}
-		return nil
-	})
-	return total
-}
-
-func isSameManagedApp(a, b string) bool {
-	if a == "" || b == "" {
-		return false
-	}
-	if filepath.Clean(a) == filepath.Clean(b) {
-		return true
-	}
-	return sameRuntimePath(a, b)
-}
-
 func discoverManagedMetalSharpApps() []string {
 	var apps []string
 	seen := map[string]bool{}
@@ -567,25 +421,6 @@ func mergeManagedSettings(targetApp string, previous types.WineSettings) types.W
 		settings.LeftCommandIsCtrl = previous.LeftCommandIsCtrl
 	}
 	return settings
-}
-
-func acquireManagedWineLock() (*os.File, error) {
-	base := managedWineRoot()
-	if err := os.MkdirAll(base, 0700); err != nil {
-		return nil, err
-	}
-	lock, err := os.OpenFile(filepath.Join(base, ".install.lock"), os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil {
-		return nil, err
-	}
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		lock.Close()
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, errors.New("ERR_WINE_INSTALL_BUSY")
-		}
-		return nil, err
-	}
-	return lock, nil
 }
 
 // SwitchManagedWineVersion activates an already-installed managed MetalSharp Wine
@@ -864,61 +699,6 @@ func InstallManagedWineVersion(ctx context.Context, consent bool, targetTag stri
 	}
 	emit("select", "done")
 	return settings, nil
-}
-
-func downloadWineAsset(ctx context.Context, dest string, asset runtimeAsset, settings types.WineDownloadSettings, progress func(types.WineInstallProgress)) error {
-	update := func(status string, count, total int64) {
-		progress(types.WineInstallProgress{Stage: asset.stage, Status: status, Downloaded: count, Total: total})
-	}
-	verify := func(path string) error {
-		update("verifying", 0, 0)
-		file, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer file.Close()
-		digest := sha256.New()
-		if _, err := io.Copy(digest, file); err != nil {
-			return err
-		}
-		if fmt.Sprintf("%x", digest.Sum(nil)) != asset.sha {
-			return errors.New("ERR_WINE_ASSET_CHECKSUM")
-		}
-		return nil
-	}
-	if _, err := os.Stat(dest); err == nil && verify(dest) == nil {
-		return nil
-	}
-	download := func(source string) error {
-		transfer, cancel := context.WithCancel(ctx)
-		defer cancel()
-		const idleTimeout = 60 * time.Second
-		watchdog := time.AfterFunc(idleTimeout, cancel)
-		defer watchdog.Stop()
-		err := downloader.Download(transfer, source, dest, downloader.SyncOptions{
-			Verify: verify,
-			Progress: func(p downloader.DownloadProgress) {
-				watchdog.Reset(idleTimeout)
-				update("downloading", p.Downloaded, p.Total)
-			},
-		})
-		if err != nil && transfer.Err() != nil && ctx.Err() == nil {
-			return errors.New("ERR_WINE_DOWNLOAD_STALLED")
-		}
-		return err
-	}
-	update("downloading", 0, 0)
-	if settings.Mirror {
-		if mirror, ok := fetch.RewriteGithub(settings.GithubProxy, asset.url); ok {
-			if err := download(mirror); err == nil {
-				return nil
-			} else if ctx.Err() != nil || errors.Is(err, downloader.ErrBusy) {
-				return err
-			}
-			update("fallback", 0, 0)
-		}
-	}
-	return download(asset.url)
 }
 
 func extractMetalSharpToStaging(ctx context.Context, archive, base string) (staging, stagedApp string, err error) {

@@ -1,7 +1,6 @@
 import { useOverlayState } from "@heroui/react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { System } from "@wailsio/runtime";
 
 import {
   CacheClean,
@@ -42,6 +41,7 @@ import { ROUTES } from "@/constants/routes";
 import { usePackageTaskConsole } from "@/utils/PackageTaskConsoleContext";
 import { useCurrentBackground } from "@/utils/BackgroundContext";
 import { clampNumber } from "@/utils/backgroundAppearance";
+import { usesWine } from "@/utils/platform";
 
 export type { ThemeMode };
 
@@ -95,7 +95,7 @@ export const useSettings = (i18n: { language: string }) => {
   const [selectedTab, setSelectedTab] = useState<string>(() => {
     try {
       const saved = localStorage.getItem("app.settingsTab") || "";
-      if (saved === "wine" && System.IsMac()) return saved;
+      if (saved === "wine" && usesWine()) return saved;
       if (["general", "personalization", "components", "others", "privacy", "updates", "about"].includes(saved)) return saved;
     } catch {}
     return "general";

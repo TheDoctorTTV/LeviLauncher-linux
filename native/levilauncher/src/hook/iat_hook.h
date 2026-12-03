@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <Windows.h>
+#include <windows.h>
 #include <cstddef>
 #include <span>
 #include <string_view>

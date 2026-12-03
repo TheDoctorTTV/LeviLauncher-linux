@@ -3,50 +3,13 @@
 package gameruntime
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
-	"time"
 
-	"github.com/liteldev/LeviLauncher/internal/apppath"
-	"github.com/liteldev/LeviLauncher/internal/fsx"
 	"github.com/liteldev/LeviLauncher/internal/types"
 )
-
-var (
-	ErrExecutableMissing   = errors.New("Wine executable is missing or is not executable")
-	ErrPrefixUninitialized = errors.New("Wine prefix is not initialized (drive_c is missing)")
-	ErrD3DMetalUnavailable = errors.New("D3DMetal is missing from the selected Wine runtime")
-)
-
-func settingsPath() string { return filepath.Join(apppath.ConfigDir(), "wine.json") }
-
-func LoadSettings() (types.WineSettings, error) { return loadSettings(settingsPath()) }
-
-func loadSettings(path string) (types.WineSettings, error) {
-	s, err := readSettings(path)
-	if err != nil && !os.IsNotExist(err) {
-		return s, err
-	}
-	return resolveSettings(s)
-}
-
-func readSettings(path string) (types.WineSettings, error) {
-	var s types.WineSettings
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return s, err
-	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return s, fmt.Errorf("invalid Wine settings: %w", err)
-	}
-	return s, nil
-}
 
 func resolveSettings(s types.WineSettings) (types.WineSettings, error) {
 	home, err := os.UserHomeDir()
@@ -136,17 +99,6 @@ func resolveSettings(s types.WineSettings) (types.WineSettings, error) {
 	}
 
 	return s, nil
-}
-
-func normalizeWinePath(home, path string) string {
-	path = strings.TrimSpace(path)
-	if strings.HasPrefix(path, "~/") {
-		path = filepath.Join(home, path[2:])
-	}
-	if path != "" {
-		return filepath.Clean(path)
-	}
-	return ""
 }
 
 func profileFromSettings(s types.WineSettings) (Profile, error) {
@@ -278,45 +230,4 @@ func winePrefixReady(prefix string, metalSharp bool) bool {
 	}
 	info, err := os.Stat(filepath.Join(prefix, "drive_c"))
 	return err == nil && info.IsDir()
-}
-
-func SaveSettings(s types.WineSettings) error { return saveSettings(settingsPath(), s) }
-
-func saveSettings(path string, s types.WineSettings) error {
-	s, err := resolveSettings(s)
-	if err != nil {
-		return err
-	}
-	if _, err := profileFromSettings(s); err != nil {
-		return err
-	}
-	s.Runtime = ""
-	s.RuntimeVersion = ""
-	s.D3DMetalVersions = nil
-	b, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return err
-	}
-	return fsx.WriteFileAtomic(path, b, 0600)
-}
-
-// CheckSettings checks the selected paths and engine version without creating
-// or modifying a prefix. It does not claim a game can render successfully.
-func CheckSettings(ctx context.Context, s types.WineSettings) (string, error) {
-	p, err := profileFromSettings(s)
-	if err != nil {
-		return "", err
-	}
-	return p.CheckVersion(ctx)
-}
-
-// CheckVersion probes the engine of a validated profile.
-func (p Profile) CheckVersion(ctx context.Context) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	defer cancel()
-	output, err := p.Command(ctx, "--version").CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("Wine version check failed: %w", err)
-	}
-	return strings.TrimSpace(string(output)), nil
 }

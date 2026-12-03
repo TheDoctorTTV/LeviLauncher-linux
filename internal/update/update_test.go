@@ -30,6 +30,9 @@ func TestSelectUpdateReleaseSkipsMissingMacDMG(t *testing.T) {
 	if got, ok := selectUpdateReleaseForPlatform(releases, "v1.3.0", false, "darwin", "arm64"); ok {
 		t.Fatalf("offered %s when no newer stable release contains a DMG", got.TagName)
 	}
+	if got, ok := selectUpdateReleaseForPlatform(releases, "v1.2.0", true, "linux", "amd64"); ok {
+		t.Fatalf("offered upstream release %s to the Linux build", got.TagName)
+	}
 }
 
 func TestSelectMacDMGAsset(t *testing.T) {

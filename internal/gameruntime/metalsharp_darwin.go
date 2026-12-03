@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,12 +24,6 @@ const (
 	nvidiaSpoofDeviceID   = "0x2704"
 	nvidiaSpoofDeviceDesc = "NVIDIA GeForce RTX 4080"
 	dxgiSpoofConfig       = `dxgi.customVendorId = 10de; dxgi.customDeviceId = 2704; dxgi.customDeviceDesc = "NVIDIA GeForce RTX 4080"`
-)
-
-var (
-	ErrUnsupportedArch            = errors.New("ERR_WINE_UNSUPPORTED_ARCH")
-	ErrUnsupportedOS              = errors.New("ERR_WINE_UNSUPPORTED_OS")
-	ErrGraphicsBackendUnavailable = errors.New("ERR_WINE_GRAPHICS_BACKEND_UNAVAILABLE")
 )
 
 type metalSharpRuntime struct{ app string }
@@ -820,44 +813,6 @@ func (p Profile) BundledVCRuntimeDir() string {
 		return ""
 	}
 	return filepath.Join(p.metalSharp.app, metalSharpPayload, "redist/vcrun2022-x64")
-}
-
-func wineShaderCacheRoot() string {
-	return filepath.Join(apppath.CacheDir(), "Wine", "Shaders")
-}
-
-func GetWineShaderCacheInfo() (types.WineShaderCacheInfo, error) {
-	root := wineShaderCacheRoot()
-	info := types.WineShaderCacheInfo{Path: root}
-	stat, err := os.Stat(root)
-	if errors.Is(err, os.ErrNotExist) {
-		return info, nil
-	}
-	if err != nil {
-		return info, err
-	}
-	if !stat.IsDir() {
-		return info, nil
-	}
-	_ = filepath.WalkDir(root, func(_ string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil || entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
-			return nil
-		}
-		if fi, err := entry.Info(); err == nil {
-			info.SizeBytes += fi.Size()
-			info.FileCount++
-		}
-		return nil
-	})
-	return info, nil
-}
-
-func ClearWineShaderCache() error {
-	root := wineShaderCacheRoot()
-	if _, err := os.Stat(root); errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return os.RemoveAll(root)
 }
 
 func KillWineProcesses(ctx context.Context) error {

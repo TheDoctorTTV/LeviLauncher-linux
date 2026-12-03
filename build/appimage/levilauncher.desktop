@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LeviLauncher
+Comment=Minecraft Bedrock Edition launcher
+Exec=levilauncher
+Icon=levilauncher
+Terminal=false
+Categories=Game;
+Keywords=Minecraft;Bedrock;Launcher;
+StartupWMClass=levilauncher

@@ -1,10 +1,11 @@
 import { Button, toast } from "@heroui/react";
-import { Browser, Clipboard, Events, System } from "@wailsio/runtime";
+import { Browser, Clipboard, Events } from "@wailsio/runtime";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FaXbox } from "react-icons/fa";
 import { FiArrowUpRight, FiCheck, FiCopy, FiMinus, FiX } from "react-icons/fi";
 import * as userService from "bindings/github.com/liteldev/LeviLauncher/internal/app/userservice";
+import { usesWine } from "@/utils/platform";
 
 type SignInState = {
   revision: number;
@@ -25,7 +26,7 @@ export function GameSignInNotice() {
   const [hidden, setHidden] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
-  const nativeHost = System.IsMac();
+  const nativeHost = usesWine();
 
   useEffect(() => {
     if (!nativeHost) return;

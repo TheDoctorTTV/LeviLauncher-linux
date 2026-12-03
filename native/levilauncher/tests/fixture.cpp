@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <Windows.h>
+#include <windows.h>
 #include <activation.h>
 #include <new>
 #include <string_view>

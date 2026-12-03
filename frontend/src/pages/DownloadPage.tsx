@@ -49,8 +49,9 @@ import { COMPONENT_STYLES } from "@/constants/componentStyles";
 import { cn } from "@/utils/cn";
 import { ROUTES } from "@/constants/routes";
 import { useDownloadFilters } from "@/hooks/useDownloadFilters";
-import { Clipboard, System } from "@wailsio/runtime";
+import { Clipboard } from "@wailsio/runtime";
 import { normalizeVersionChannel, versionStatusKey, type PackageType, type VersionChannel } from "@/utils/packageType";
+import { usesWine } from "@/utils/platform";
 
 type ItemType = VersionChannel;
 
@@ -67,7 +68,7 @@ type VersionItem = {
 
 export const DownloadPage: React.FC = () => {
   const { t } = useTranslation();
-  const isMac = System.IsMac();
+  const isWine = usesWine();
   const { openDiagnostics } = useDiagnostics();
   const navigate = useNavigate();
   const { startDownload, isDownloading } = useDownloads();
@@ -300,7 +301,7 @@ export const DownloadPage: React.FC = () => {
   };
 
   const fetchVersionItems = async (packageType = packageFilter): Promise<VersionItem[]> => {
-    const effectivePackageType = isMac ? "gdk" : packageType;
+    const effectivePackageType = isWine ? "gdk" : packageType;
     if (effectivePackageType === "all") {
       const catalogs = await Promise.all([fetchVersionItems("gdk"), fetchVersionItems("uwp")]);
       return catalogs.flat();
@@ -603,7 +604,7 @@ export const DownloadPage: React.FC = () => {
                         state: {
                           mirrorVersion: "",
                           mirrorType: "Release",
-                          packageType: !isMac && packageFilter === "uwp" ? "uwp" : "gdk",
+                          packageType: !isWine && packageFilter === "uwp" ? "uwp" : "gdk",
                           returnTo: ROUTES.download,
                         },
                       })
@@ -616,7 +617,7 @@ export const DownloadPage: React.FC = () => {
                   >
                     {t("audit.primary.local_install")}
                   </Button>
-                  {!isMac && (
+                  {!isWine && (
                     <Dropdown>
                       <Button variant="secondary" className="rounded-full" aria-label={t("uwp.package_type")} isDisabled={versionsLoading}>
                         {packageFilter === "all" ? t("downloadpage.topcontent.types_all") : packageFilter.toUpperCase()}
@@ -685,7 +686,7 @@ export const DownloadPage: React.FC = () => {
                           </Label>
                           <Dropdown.ItemIndicator />
                         </Dropdown.Item>
-                        {!isMac && (
+                        {!isWine && (
                           <Dropdown.Item id="Beta" textValue={t("uwp.beta")} isDisabled={packageFilter === "gdk"}>
                             <Label>{t("uwp.beta")}</Label><Dropdown.ItemIndicator />
                           </Dropdown.Item>

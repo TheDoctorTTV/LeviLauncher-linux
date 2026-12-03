@@ -17,24 +17,7 @@ import (
 	"github.com/liteldev/LeviLauncher/internal/fsx"
 )
 
-//go:embed compat/xgameruntime.dll
-var xgameruntimeDLL []byte
-
-//go:embed compat/mcwinrt.dll
-var mcwinrtDLL []byte
-
-//go:embed compat/winrt.reg
-var winrtRegistry []byte
-
-var minecraftSetupMu sync.Mutex
-
 const sikarugirGameInputServiceVersion = "wine sikarugir 11.0 (revision 1)"
-
-const gameInputServiceCommands = `reg.exe query "HKLM\System\CurrentControlSet\Services\GameInputRedistService" /v Start >nul 2>&1` +
-	"\nif errorlevel 1 exit /b 0\n" +
-	`reg.exe add "HKLM\System\CurrentControlSet\Services\GameInputRedistService" /v Start /t REG_DWORD /d 4 /f` +
-	"\nif errorlevel 1 exit /b %errorlevel%\n" +
-	"sc.exe stop GameInputRedistService >nul 2>&1\nexit /b 0"
 
 // GameInputServiceWorkaround keeps the MSI's input libraries without starting
 // the service on the managed Wine runtime and the affected legacy build.

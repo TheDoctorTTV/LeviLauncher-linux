@@ -48,7 +48,7 @@ import {
   type WineBridgeCatalogStatus,
 } from "@/utils/wineBridge";
 import { motion, AnimatePresence } from "framer-motion";
-import { Clipboard, Dialogs, Events, System } from "@wailsio/runtime";
+import { Clipboard, Dialogs, Events } from "@wailsio/runtime";
 import * as minecraft from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
 import {
   CopyVersionDataFromGDK,
@@ -69,6 +69,7 @@ import { LAYOUT } from "@/constants/layout";
 import { COMPONENT_STYLES } from "@/constants/componentStyles";
 import { cn } from "@/utils/cn";
 import { isAppxInstaller, normalizePackageType, normalizeVersionChannel, supportsVersionIsolation, UWP_ISOLATION_MIN_VERSION, type VersionChannel } from "@/utils/packageType";
+import { usesWine } from "@/utils/platform";
 
 type ItemType = VersionChannel;
 
@@ -142,8 +143,8 @@ export default function InstallPage() {
     ? isAppxInstaller(customInstallerPath) ? "uwp" : "gdk"
     : normalizePackageType(location?.state?.packageType);
   const isUWP = packageType === "uwp";
-  const isMac = System.IsMac();
-  const requiresWine = !isUWP && isMac;
+  const isWine = usesWine();
+  const requiresWine = !isUWP && isWine;
   const [wineReady, setWineReady] = useState<boolean | null>(null);
   useEffect(() => {
     if (!requiresWine) return;
@@ -162,7 +163,7 @@ export default function InstallPage() {
   // Checked by default; only takes effect while the package supports LeviLamina.
   const [llSwitchOn, setInstallLeviLamina] = useState<boolean>(true);
   const installLeviLamina = isLeviLaminaSupported && llSwitchOn;
-  const showWineBridgeOption = isMac && isLeviLaminaSupported && installLeviLamina;
+  const showWineBridgeOption = isWine && isLeviLaminaSupported && installLeviLamina;
   const [wineBridgeSwitchOn, setInstallWineBridge] = useState<boolean>(true);
   const [wineBridgeCatalogStatus, setWineBridgeCatalogStatus] =
     useState<WineBridgeCatalogStatus>("idle");
@@ -1215,7 +1216,7 @@ export default function InstallPage() {
                               Filters: [
                                 {
                                   DisplayName: "Installer Files",
-                                  Pattern: System.IsMac()
+                                  Pattern: usesWine()
                                     ? "*.msixvc"
                                     : "*.msixvc;*.appx;*.msix;*.appxbundle;*.msixbundle",
                                 },

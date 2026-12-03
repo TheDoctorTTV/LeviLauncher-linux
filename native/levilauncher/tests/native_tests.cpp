@@ -4,7 +4,7 @@
 #include "hook/iat_hook.h"
 #include "hook/winrt_activation.h"
 #include "utils/windows_paths.h"
-#include <Windows.h>
+#include <windows.h>
 #include <activation.h>
 #include <winstring.h>
 #include <array>

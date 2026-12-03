@@ -36,7 +36,7 @@ import {
 } from "react-icons/fa";
 import { ModCard } from "@/components/ModdedCard";
 import { ContentDownloadCard } from "@/components/ContentDownloadCard";
-import { Browser, System } from "@wailsio/runtime";
+import { Browser } from "@wailsio/runtime";
 import { QuitLauncher } from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
@@ -55,6 +55,7 @@ import { resolveInstallError } from "@/utils/installError";
 import { explainErrorDetail, splitErrorResult } from "@/utils/errorDetail";
 import { ErrorDetail, TroubleshootGuide } from "@/components/ErrorDetail";
 import { GUIDES, guideFor, guideIdForCode } from "@/utils/troubleshoot";
+import { usesWine } from "@/utils/platform";
 
 const LAUNCH_TIP_KEYS = [
   "version_selector",
@@ -592,7 +593,7 @@ export const LauncherPage = (args: any) => {
                       >
                         {!currentVersion && <p className="px-3 py-2 text-xs text-muted">{t("audit.primary.select_instance_first")}</p>}
                         <Dropdown.Menu
-                          disabledKeys={currentVersion ? [] : System.IsMac() ? ["folder"] : ["shortcut", "folder", "register"]}
+                          disabledKeys={currentVersion ? [] : usesWine() ? ["folder"] : ["shortcut", "folder", "register"]}
                           aria-label={t("launcherpage.tip.quick_actions_menu")}
                         >
                           <Dropdown.Item
@@ -618,7 +619,7 @@ export const LauncherPage = (args: any) => {
                             </Label>
                             <Dropdown.ItemIndicator />
                           </Dropdown.Item>
-                          {!System.IsMac() && (
+                          {!usesWine() && (
                             <Dropdown.Item
                               key="shortcut"
                               id={"shortcut"}
@@ -642,7 +643,7 @@ export const LauncherPage = (args: any) => {
                             <Label>{t("launcherpage.open_exe_dir")}</Label>
                             <Dropdown.ItemIndicator />
                           </Dropdown.Item>
-                          {!System.IsMac() && (
+                          {!usesWine() && (
                             <Dropdown.Item
                               key="register"
                               id={"register"}
@@ -882,7 +883,7 @@ export const LauncherPage = (args: any) => {
           title={t("launcherpage.launch.failed.title")}
           footer={
             <>
-              {System.IsMac() && launchCode === "ERR_WINE_RUNTIME" && (
+              {usesWine() && launchCode === "ERR_WINE_RUNTIME" && (
                 <ModalAction variant="primary" onPress={() => {
                   launchFailedDisclosure.close();
                   navigate(ROUTES.settings, { state: { tab: "wine" } });

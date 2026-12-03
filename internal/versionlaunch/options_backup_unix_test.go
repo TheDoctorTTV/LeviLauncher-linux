@@ -1,10 +1,11 @@
-//go:build darwin
+//go:build darwin || linux
 
 package versionlaunch
 
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -93,6 +94,12 @@ func TestApplyOptionsFramePacing(t *testing.T) {
 	}
 	if !strings.Contains(string(got), "gfx_vsync:1\r\n") {
 		t.Fatalf("expected gfx_vsync:1, got: %q", string(got))
+	}
+
+	if runtime.GOOS != "darwin" {
+		// The upscaling cases use macOS renderers (Mullion); on Linux
+		// DXR and DLSS need vkd3d-proton from a Proton build.
+		return
 	}
 
 	// Only DLSS without RTX should not touch gfx_upscaling or gfx_raytracing.

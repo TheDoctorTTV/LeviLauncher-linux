@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { System } from "@wailsio/runtime";
 import { normalizePackageType, type PackageType } from "@/utils/packageType";
+import { usesWine } from "@/utils/platform";
 
 type DownloadFilters = {
   type: "all" | "Release" | "Preview" | "Beta";
@@ -11,18 +11,18 @@ type DownloadFilters = {
 
 const STORAGE_KEY = "download.filters";
 
-function readFilters(isMac: boolean): DownloadFilters {
+function readFilters(isWine: boolean): DownloadFilters {
   let saved: Partial<DownloadFilters> = {};
   try {
     saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
   } catch {}
   const savedType =
-    saved.type === "all" || saved.type === "Preview" || (!isMac && saved.type === "Beta")
+    saved.type === "all" || saved.type === "Preview" || (!isWine && saved.type === "Beta")
       ? saved.type
       : "Release";
   return {
     type: savedType,
-    packageType: isMac
+    packageType: isWine
       ? "gdk"
       : saved.packageType === "all"
         ? "all"
@@ -36,19 +36,19 @@ function readFilters(isMac: boolean): DownloadFilters {
 }
 
 export function useDownloadFilters() {
-  const isMac = System.IsMac();
-  const [initial] = useState(() => readFilters(isMac));
+  const isWine = usesWine();
+  const [initial] = useState(() => readFilters(isWine));
   const [typeFilter, setTypeFilterState] = useState(initial.type);
   const [statusFilter, setStatusFilter] = useState(initial.status);
   const [llFilter, setLlFilter] = useState(initial.loader);
   const [packageFilter, setPackageFilterState] = useState(initial.packageType);
 
   const setTypeFilter = (next: DownloadFilters["type"]) => {
-    setTypeFilterState(isMac && next === "Beta" ? "Release" : next);
+    setTypeFilterState(isWine && next === "Beta" ? "Release" : next);
   };
 
   const setPackageFilter = (next: DownloadFilters["packageType"]) => {
-    setPackageFilterState(isMac ? "gdk" : next);
+    setPackageFilterState(isWine ? "gdk" : next);
   };
 
   useEffect(() => {

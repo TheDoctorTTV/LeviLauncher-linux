@@ -41,7 +41,8 @@ GetFactoryFn load_runtime() noexcept {
     return nullptr;
   }
   const auto get_factory =
-      reinterpret_cast<GetFactoryFn>(GetProcAddress(module, "DllGetActivationFactory"));
+      reinterpret_cast<GetFactoryFn>(
+          reinterpret_cast<void *>(GetProcAddress(module, "DllGetActivationFactory")));
   if (!get_factory) {
     FreeLibrary(module);
     runtime_unavailable.store(true, std::memory_order_release);

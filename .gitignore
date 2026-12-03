@@ -56,3 +56,6 @@ node_modules/
 build/windows/nsis/wails_tools.nsh
 build/windows/wails.exe.manifest
 build/windows/info.json
+
+# build-appimage.sh
+/.appimage-build/

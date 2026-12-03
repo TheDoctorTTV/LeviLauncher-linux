@@ -8,19 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 )
-
-// GameLaunchOptions configures how a Windows game executable is started.
-type GameLaunchOptions struct {
-	WorkDir                  string
-	LogPath                  string
-	ExtraEnv                 map[string]string
-	HasWineBridge            bool
-	HasWineBridgeGPTK4RTXFix bool
-}
 
 func (p Profile) isSikarugirWrapper() (wrapper string, ok bool) {
 	if p.App == "" || p.metalSharp.app != "" {
@@ -36,13 +26,6 @@ func (p Profile) isSikarugirWrapper() (wrapper string, ok bool) {
 		return "", false
 	}
 	return wrapper, true
-}
-
-// GameCommand builds a command for starting a Windows game executable.
-// Wrapper- and LaunchServices-backed runtimes return detached=true because
-// their launcher exits after handing off to the game process.
-func (p Profile) GameCommand(ctx context.Context, exe string, args ...string) (cmd *exec.Cmd, detached bool, err error) {
-	return p.GameCommandWithOptions(ctx, exe, GameLaunchOptions{}, args...)
 }
 
 // GameCommandWithOptions builds a game launch command with optional working
@@ -162,35 +145,6 @@ func (p Profile) GameCommandWithOptions(ctx context.Context, exe string, opts Ga
 	return cmd, false, nil
 }
 
-func mergeEnv(base []string, extra map[string]string) map[string]string {
-	merged := make(map[string]string, len(base)+len(extra))
-	for _, entry := range base {
-		key, value, ok := strings.Cut(entry, "=")
-		if ok && key != "" && !strings.HasPrefix(key, "BASH_FUNC_") {
-			merged[key] = value
-		}
-	}
-	for key, value := range extra {
-		if key != "" {
-			merged[key] = value
-		}
-	}
-	return merged
-}
-
-func formatEnv(values map[string]string) []string {
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	result := make([]string, 0, len(keys))
-	for _, key := range keys {
-		result = append(result, key+"="+values[key])
-	}
-	return result
-}
-
 func applyNativeMetalPacing(merged map[string]string, p Profile) {
 	switch p.VSync {
 	case "on":
@@ -252,13 +206,4 @@ func (p Profile) nativeMetalGameHost() (app, helper, wine string) {
 	}
 	app, helper = bundledGameHostAndMetalHelper()
 	return app, helper, wine
-}
-
-func sameRuntimePath(a, b string) bool {
-	a, err := filepath.EvalSymlinks(a)
-	if err != nil {
-		return false
-	}
-	b, err = filepath.EvalSymlinks(b)
-	return err == nil && a == b
 }

@@ -5,7 +5,6 @@ package gameruntime
 
 import (
 	"context"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,30 +38,6 @@ type Profile struct {
 	metalSharp        metalSharpRuntime
 }
 
-func Default() (Profile, error) {
-	s, err := LoadSettings()
-	if err != nil {
-		return Profile{}, err
-	}
-	return profileFromSettings(s)
-}
-
-func (p Profile) WindowsPath(host string) (string, error) {
-	absolute, err := filepath.Abs(host)
-	if err != nil {
-		return "", err
-	}
-	root := filepath.Join(p.Prefix, "drive_c")
-	if relative, err := filepath.Rel(root, absolute); err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return `C:\` + strings.ReplaceAll(relative, "/", `\`), nil
-	}
-	// Use only a verified drive mapping; do not assume every prefix exports Z:.
-	mapped, err := filepath.EvalSymlinks(filepath.Join(p.Prefix, "dosdevices", "z:"))
-	if err != nil || mapped != "/" {
-		return "", errors.New("selected Wine prefix does not map the host root as Z:")
-	}
-	return `Z:` + strings.ReplaceAll(absolute, "/", `\`), nil
-}
 func (p Profile) Environment() []string {
 	values := map[string]string{}
 	for _, entry := range os.Environ() {
@@ -180,23 +155,4 @@ func (p Profile) crossOverRoot() string {
 		}
 	}
 	return ""
-}
-func Command(ctx context.Context, exe string, args ...string) (*exec.Cmd, error) {
-	p, err := Default()
-	if err != nil {
-		return nil, err
-	}
-	return p.Command(ctx, exe, args...), nil
-}
-func HasSystemDLL(name string) bool {
-	p, err := Default()
-	if err != nil {
-		return false
-	}
-	return p.HasSystemDLL(name)
-}
-
-func (p Profile) HasSystemDLL(name string) bool {
-	info, err := os.Stat(filepath.Join(p.Prefix, "drive_c/windows/system32", name))
-	return err == nil && info.Mode().IsRegular()
 }

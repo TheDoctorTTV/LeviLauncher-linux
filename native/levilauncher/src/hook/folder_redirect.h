@@ -2,8 +2,8 @@
 #pragma once
 #include "../config/version_config.h"
 #include "iat_hook.h"
-#include <ShlObj.h>
-#include <Windows.h>
+#include <shlobj.h>
+#include <windows.h>
 #include <filesystem>
 #include <string>
 

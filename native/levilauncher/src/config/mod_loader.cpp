@@ -2,7 +2,7 @@
 #include "mod_loader.h"
 #include "../core/logger.h"
 #include "../utils/windows_paths.h"
-#include <Windows.h>
+#include <windows.h>
 #include <algorithm>
 #include <fstream>
 #include <nlohmann/json.hpp>

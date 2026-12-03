@@ -20,7 +20,7 @@ import {
 
 import { cn } from "@/utils/cn";
 
-import { Dialogs, System } from "@wailsio/runtime";
+import { Dialogs } from "@wailsio/runtime";
 import { UnifiedModal } from "@/components/UnifiedModal";
 import { ErrorDetail } from "@/components/ErrorDetail";
 import { splitErrorResult } from "@/utils/errorDetail";
@@ -50,6 +50,7 @@ import {
 } from "@/utils/PackageTaskConsoleContext";
 import { OpenModsExplorer } from "bindings/github.com/liteldev/LeviLauncher/internal/app/modsservice";
 import { WineBridgeLoaderRow } from "@/components/WineBridgeLoaderRow";
+import { usesWine } from "@/utils/platform";
 
 type RestoreConflictDiffField = {
   key: string;
@@ -776,7 +777,7 @@ export default function InstanceSettingsPage() {
                       )}
                     </div>
                   </div>
-                  {System.IsMac() && (
+                  {usesWine() && (
                     <>
                       <Separator className="opacity-50" />
                       <WineBridgeLoaderRow

@@ -597,7 +597,16 @@
       "dlss_quality_auto": "Game default",
       "dlss_supersedes_metalfx_tip": "MetalFX Temporal upscaling is active; MetalFX Spatial scaling is paused to prevent double scaling. CAS sharpening can still be adjusted independently.",
       "dlss_d3dmetal_bridge_tip": "Under D3DMetal, MetalFX Temporal presets other than Quality require LeviWineBridge (otherwise Apple GPTK stays at Quality 67%). MetalFX Spatial scaling is paused while active.",
-      "dlss_panel_limit_desc": "Cap Retina MetalFX Temporal output (and internal RTX ray-tracing resolution) to the display’s physical panel pixels instead of macOS’s oversized 2× virtual backing store. Requires LeviWineBridge; applies on next launch."
+      "dlss_panel_limit_desc": "Cap Retina MetalFX Temporal output (and internal RTX ray-tracing resolution) to the display’s physical panel pixels instead of macOS’s oversized 2× virtual backing store. Requires LeviWineBridge; applies on next launch.",
+      "app_linux": "Proton directory (optional)",
+      "graphics_auto_proton": "DXVK + VKD3D-Proton (Vulkan)",
+      "sync_fsync": "FSync",
+      "sync_ntsync": "NTSync",
+      "linux_hud": "Performance overlay",
+      "linux_hud_desc": "Show the DXVK frame-rate and GPU load overlay in the game.",
+      "linux_ray_tracing_desc": "Enable DirectX Raytracing through VKD3D-Proton (requires an RTX-capable GPU and an RTX PBR pack in-game).",
+      "linux_dlss_desc": "Enable NVIDIA DLSS through DXVK-NVAPI. Needs an NVIDIA RTX GPU.",
+      "proton_options": "Frame rate limits, ray tracing and the performance overlay require a Proton build (install GDK-Proton above)."
     },
     "layout": {
       "title_navbar": "Use Top Navigation Bar",

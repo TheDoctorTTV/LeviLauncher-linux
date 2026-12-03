@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "wine": {
+      "scan": "Scan this PC",
+      "managed": {
+        "install": "Install GDK-Proton",
+        "stage": {
+          "rosetta": "Check system",
+          "runtime": "Download and verify GDK-Proton",
+          "extract": "Extract the runtime"
+        },
+        "upgrade": "Switch to GDK-Proton",
+        "version_desc": "Switch or reinstall a specific GDK-Proton release. Your Wine prefix, worlds, and sign-in state are preserved.",
+        "delete_confirm_title": "Delete GDK-Proton version?",
+        "delete_confirm_body": "This will remove GDK-Proton {{version}} ({{size}}) and free disk space. Your shared Wine prefix, worlds, and sign-in state will not be removed.",
+        "version_switched": "Switched to GDK-Proton {{version}}.",
+        "version_removed": "Deleted GDK-Proton {{version}}."
+      },
+      "errors": {
+        "ERR_WINE_UNSUPPORTED_ARCH": "The managed runtime needs an x86-64 PC. On ARM, select a Wine that runs under FEX-Emu or Box64 in the manual paths."
+      }
+    }
+  },
+  "downloadpage": {
+    "install": {
+      "wine_bridge_desc": "Improves Minecraft under Wine: in-launcher Xbox sign-in, Wine input fixes, terminal console, and CJK fallback fonts."
+    }
+  }
+}

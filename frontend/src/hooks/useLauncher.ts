@@ -2,7 +2,7 @@ import { openDirectory, showDirectoryOpenError } from "@/utils/explorer";
 import { useOverlayState } from "@heroui/react";
 import React, { useEffect } from "react";
 
-import { Events, System } from "@wailsio/runtime";
+import { Events } from "@wailsio/runtime";
 import { useNavigate } from "react-router-dom";
 import { compareVersions } from "@/utils/version";
 import {
@@ -22,6 +22,7 @@ import * as userService from "bindings/github.com/liteldev/LeviLauncher/internal
 import { getPlayerGamertagMap, listPlayers, resolveContentPath } from "@/utils/content";
 import { ROUTES } from "@/constants/routes";
 import { normalizePackageType } from "@/utils/packageType";
+import { usesWine } from "@/utils/platform";
 
 const IGNORE_GS_KEY = "ll.ignore.gs";
 const DEPENDENCY_CHECK_SESSION_KEYS = {
@@ -620,7 +621,7 @@ export const useLauncher = (args: any) => {
   useEffect(() => {
     // A native first run must reach Wine settings before any Windows
     // runtime prerequisites can be checked or installed.
-    if (System.IsMac()) return;
+    if (usesWine()) return;
     let disposed = false;
     let vcRuntimeRetryTimer: number | null = null;
 
@@ -690,7 +691,7 @@ export const useLauncher = (args: any) => {
       }
       // Gaming Services is a Windows Store service; native hosts launch via Wine.
       if (
-        !System.IsMac() &&
+        !usesWine() &&
         !hasSessionDependencyCheckRun(
           DEPENDENCY_CHECK_SESSION_KEYS.gamingServices,
         )
@@ -982,7 +983,7 @@ export const useLauncher = (args: any) => {
 
   useEffect(() => {
     const unlistenMcPrepare = Events.On("mc.launch.prepare", ({ data: stage }) => {
-      if (!System.IsMac() || !launchRequestActiveRef.current) return;
+      if (!usesWine() || !launchRequestActiveRef.current) return;
       if (stage === "vcruntime" || stage === "gameinput" || stage === "runtime") {
         setLaunchPrepareStage(stage);
         mcLaunchLoadingDisclosure.open();
@@ -990,7 +991,7 @@ export const useLauncher = (args: any) => {
     });
 
     const unlistenMcProcessReady = Events.On("mc.launch.process_ready", () => {
-      if (System.IsMac()) mcLaunchLoadingDisclosure.close();
+      if (usesWine()) mcLaunchLoadingDisclosure.close();
     });
 
     const unlistenMcStart = Events.On("mc.launch.start", () => {

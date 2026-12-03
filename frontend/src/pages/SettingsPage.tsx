@@ -62,7 +62,7 @@ import {
   GetInstallerDir,
   GetVersionsDir,
 } from "bindings/github.com/liteldev/LeviLauncher/internal/app/versionservice";
-import { Browser, Dialogs, System } from "@wailsio/runtime";
+import { Browser, Dialogs } from "@wailsio/runtime";
 import { useDiagnostics } from "@/utils/DiagnosticsContext";
 import { faqIndexUrl } from "@/utils/troubleshoot";
 import { WineSettingsPanel } from "@/components/WineSettingsPanel";
@@ -76,6 +76,7 @@ import { CustomColorPicker } from "@/components/CustomColorPicker";
 import { BackgroundAppearanceSettings } from "@/components/BackgroundAppearanceSettings";
 import { useSettings, ThemeMode } from "@/hooks/useSettings";
 import { PackageTaskProgress } from "@/utils/PackageTaskConsoleContext";
+import { usesWine } from "@/utils/platform";
 
 const normalizeHexColor = (
   value: string | undefined,
@@ -122,7 +123,7 @@ type AppearanceSection = typeof APPEARANCE_SECTIONS[number];
 
 export const SettingsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
-  const hasWineSettings = System.IsMac();
+  const hasWineSettings = usesWine();
   const settings = useSettings(i18n);
   const { openDiagnostics } = useDiagnostics();
   const {
@@ -976,7 +977,7 @@ export const SettingsPage: React.FC = () => {
                     </Select>
                   </div>
 
-                  {!System.IsMac() && (
+                  {!usesWine() && (
                     <>
                       <Separator className="bg-surface-tertiary/50" />
 

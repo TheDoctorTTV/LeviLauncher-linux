@@ -242,6 +242,11 @@ func selectUpdateReleaseFor(releases []githubRelease, version string, acceptBeta
 }
 
 func selectUpdateReleaseForPlatform(releases []githubRelease, version string, acceptBeta bool, goos, arch string) (githubRelease, bool) {
+	// Upstream releases carry no Linux build; the AppImage is built from the
+	// Linux fork and updated by replacing the file.
+	if goos == "linux" {
+		return githubRelease{}, false
+	}
 	cur := strings.TrimPrefix(strings.TrimSpace(version), "v")
 	vCur, err1 := semver.NewVersion(cur)
 	for _, release := range releases {
