@@ -1,3 +1,4 @@
+import "./polyfills/view-transitions";
 import "./style.css";
 import React, { startTransition } from "react";
 import { createRoot } from "react-dom/client";

@@ -25,7 +25,7 @@ type wamAccountSelection struct {
 	Keys           []cachedContentKey `json:",omitempty"`
 }
 
-// RestoreSharedAccount loads the selected account and its protected browser refresh token on macOS.
+// RestoreSharedAccount loads the selected account and its protected browser refresh token on macOS and Linux.
 func RestoreSharedAccount(ctx context.Context, dir string) error {
 	return xbox.RestoreAccountSelection(ctx, func() (id, refresh string, err error) {
 		selectionMu.Lock()
@@ -89,8 +89,11 @@ func SignInBrowserAccount(ctx context.Context, dir string, notify func(xbox.Brow
 	return xbox.SignInBrowser(ctx, notify, persist)
 }
 
+// browserRefreshSaver keeps the browser sign-in's refresh token in the
+// protected account record on macOS (Keychain) and Linux (Secret Service), so
+// the account survives a restart. Windows signs in through WAM instead.
 func browserRefreshSaver(dir string) xbox.BrowserRefreshSaver {
-	if runtime.GOOS != "darwin" {
+	if runtime.GOOS == "windows" {
 		return nil
 	}
 	return func(id, previous, next string) error {

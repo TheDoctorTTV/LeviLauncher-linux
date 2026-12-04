@@ -6,6 +6,7 @@
 #include <cstring>
 #include <roapi.h>
 #include <system_error>
+#include <winstring.h>
 #include "winrt_mingw.h"
 #include <wrl/client.h>
 #include <wrl/wrappers/corewrappers.h>
@@ -59,7 +60,6 @@ void replace_vtable_slot(void *instance, std::size_t index, void *replacement,
 HRESULT blocking_folder_from_path(std::wstring_view path,
                                   ABI::Windows::Storage::IStorageFolder **folder) noexcept {
   using Microsoft::WRL::ComPtr;
-  using Microsoft::WRL::Wrappers::HString;
   using Microsoft::WRL::Wrappers::HStringReference;
 
   *folder = nullptr;
@@ -69,13 +69,18 @@ HRESULT blocking_folder_from_path(std::wstring_view path,
   if (FAILED(hr))
     return hr;
 
-  HString value;
-  hr = value.Set(path.data(), static_cast<unsigned int>(path.size()));
+  // Plain HSTRING API: WRL's HString wrapper is missing from older mingw-w64.
+  HSTRING value = nullptr;
+  hr = WindowsCreateString(path.data(), static_cast<UINT32>(path.size()), &value);
   if (FAILED(hr))
     return hr;
+  struct HStringGuard {
+    HSTRING value;
+    ~HStringGuard() { WindowsDeleteString(value); }
+  } value_guard{value};
 
   ComPtr<__FIAsyncOperation_1_Windows__CStorage__CStorageFolder> operation;
-  hr = statics->GetFolderFromPathAsync(value.Get(), &operation);
+  hr = statics->GetFolderFromPathAsync(value, &operation);
   if (FAILED(hr))
     return hr;
 

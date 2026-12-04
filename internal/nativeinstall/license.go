@@ -78,7 +78,8 @@ func requestContentLicense(device, contentID string) contentLicenseResponse {
 		if parsed.License != nil {
 			keyCount = len(parsed.License.Keys)
 		}
-		log.Printf("Store content license: market=%s satisfaction=%d key_count=%d", active.options.Market, failure.Code, keyCount)
+		log.Printf("Store content license: content=%s market=%s satisfaction=%d (%q) key_count=%d",
+			contentID, active.options.Market, failure.Code, failure.Description, keyCount)
 	}
 	return parsed
 }

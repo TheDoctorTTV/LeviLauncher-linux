@@ -75,11 +75,11 @@ export const UserAvatar = () => {
     <UnifiedModal
       isOpen={browserCode !== null}
       size="compact"
-      title="登录微软账户"
+      title={t("useravatar.browser_signin.title")}
       type="info"
       showConfirmButton={false}
       showCancelButton
-      cancelText="取消登录"
+      cancelText={t("useravatar.browser_signin.cancel")}
       onCancel={() => {
         signInRequest.current?.cancel();
         setBrowserCode(null);
@@ -92,9 +92,9 @@ export const UserAvatar = () => {
       }}
     >
       <div className="flex flex-col gap-4">
-        <p>打开微软验证页面，输入下方代码，再登录你的微软账户。</p>
-        <p className="text-sm text-muted">此登录用于 Xbox 账户和 Microsoft Store 安装授权，请使用拥有游戏的微软账户。</p>
-        <div className="select-all rounded-xl bg-surface-secondary p-4 text-center font-mono text-3xl tracking-widest" aria-label="微软登录代码">
+        <p>{t("useravatar.browser_signin.instructions")}</p>
+        <p className="text-sm text-muted">{t("useravatar.browser_signin.purpose")}</p>
+        <div className="select-all rounded-xl bg-surface-secondary p-4 text-center font-mono text-3xl tracking-widest" aria-label={t("useravatar.browser_signin.code_aria")}>
           {browserCode?.userCode}
         </div>
         <a
@@ -109,15 +109,15 @@ export const UserAvatar = () => {
             event.preventDefault();
             if (!browserCode) return;
             void Browser.OpenURL(browserCode.verificationURL).catch(() => {
-              toast.danger("无法打开浏览器", {
-                description: "请手动打开 https://www.microsoft.com/link 并输入上方代码。",
+              toast.danger(t("useravatar.browser_signin.open_failed"), {
+                description: t("useravatar.browser_signin.open_failed_desc"),
               });
             });
           }}
-        >打开微软验证页面</a>
-        <p className="text-sm text-muted">完成后此窗口会自动关闭。代码约 {Math.ceil((browserCode?.expiresIn || 0) / 60)} 分钟内有效。</p>
+        >{t("useravatar.browser_signin.open_page")}</a>
+        <p className="text-sm text-muted">{t("useravatar.browser_signin.expires", { minutes: Math.ceil((browserCode?.expiresIn || 0) / 60) })}</p>
         {!usesWine() && (
-          <p className="text-xs text-muted">兼容模式的登录凭据仅保留到启动器关闭。游戏安装授权将另行检查。</p>
+          <p className="text-xs text-muted">{t("useravatar.browser_signin.compat_note")}</p>
         )}
       </div>
     </UnifiedModal>

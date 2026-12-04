@@ -925,6 +925,18 @@
     "xbox_live": "Xbox Live",
     "refresh_session_aria": "刷新 Xbox 会话",
     "xuid": "XUID: {{xuid}}",
+    "browser_signin": {
+      "title": "登录微软账户",
+      "cancel": "取消登录",
+      "instructions": "打开微软验证页面，输入下方代码，再登录你的微软账户。",
+      "purpose": "此登录用于 Xbox 账户和 Microsoft Store 安装授权，请使用拥有游戏的微软账户。",
+      "code_aria": "微软登录代码",
+      "open_page": "打开微软验证页面",
+      "open_failed": "无法打开浏览器",
+      "open_failed_desc": "请手动打开 https://www.microsoft.com/link 并输入上方代码。",
+      "expires": "完成后此窗口会自动关闭。代码约 {{minutes}} 分钟内有效。",
+      "compat_note": "兼容模式的登录凭据仅保留到启动器关闭。游戏安装授权将另行检查。"
+    },
     "authorization": {
       "title": "游戏授权",
       "checking": "正在检查",

@@ -12,7 +12,7 @@ for name in LD_LIBRARY_PATH LD_PRELOAD GTK_PATH GTK_EXE_PREFIX GTK_DATA_PREFIX G
 	GTK_THEME GDK_BACKEND GDK_PIXBUF_MODULE_FILE GDK_PIXBUF_MODULEDIR GIO_MODULE_DIR \
 	GIO_EXTRA_MODULES GSETTINGS_SCHEMA_DIR GI_TYPELIB_PATH GST_PLUGIN_SYSTEM_PATH \
 	GST_PLUGIN_SYSTEM_PATH_1_0 GST_PLUGIN_SCANNER WEBKIT_EXEC_PATH WEBKIT_INJECTED_BUNDLE_PATH \
-	PYTHONHOME PYTHONPATH PATH XDG_DATA_DIRS XDG_CONFIG_DIRS; do
+	WEBKIT_DISABLE_DMABUF_RENDERER PYTHONHOME PYTHONPATH PATH XDG_DATA_DIRS XDG_CONFIG_DIRS; do
 	if [ -n "${!name+x}" ]; then
 		export "LEVI_HOST_$name=${!name}"
 	fi
@@ -24,9 +24,37 @@ for hook in "$APPDIR"/apprun-hooks/*.sh; do
 	[ -f "$hook" ] && source "$hook"
 done
 
-# The hook forces X11; a backend the user chose still wins.
-if [ -n "${LEVI_HOST_GDK_BACKEND:-}" ]; then
-	export GDK_BACKEND="$LEVI_HOST_GDK_BACKEND"
+# Display backend. The GTK hook above forces X11; instead, in order:
+#   1. --wayland or --x11 on the command line (a terminal, or Gear Lever's
+#      launch arguments); AppRun consumes it, the launcher never sees it
+#   2. GDK_BACKEND set by the user
+#   3. the session: Wayland on a Wayland session, X11 otherwise
+backend=""
+args=()
+for arg in "$@"; do
+	case "$arg" in
+	--wayland) backend=wayland ;;
+	--x11) backend=x11 ;;
+	*) args+=("$arg") ;;
+	esac
+done
+if [ -z "$backend" ] && [ -n "${LEVI_HOST_GDK_BACKEND:-}" ]; then
+	backend="$LEVI_HOST_GDK_BACKEND"
+fi
+if [ -z "$backend" ]; then
+	if [ "${XDG_SESSION_TYPE:-}" = wayland ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+		backend=wayland
+	else
+		backend=x11
+	fi
+fi
+export GDK_BACKEND="$backend"
+
+# WebKitGTK's DMA-BUF renderer fails on the NVIDIA proprietary driver: the
+# window freezes, goes blank on resize, and WebKitWebProcess aborts. Use the
+# shared-memory path there instead, unless the user has chosen a value.
+if [ -z "${WEBKIT_DISABLE_DMABUF_RENDERER+x}" ] && [ -e /proc/driver/nvidia/version ]; then
+	export WEBKIT_DISABLE_DMABUF_RENDERER=1
 fi
 
 # glib-networking, so WebKit can load https:// content.
@@ -34,7 +62,9 @@ export GIO_MODULE_DIR="$APPDIR/usr/lib/gio/modules"
 export PATH="$APPDIR/usr/bin:$PATH"
 
 # The bundled libwebkit2gtk looks for WebKitWebProcess and WebKitNetworkProcess
-# under "././/lib/<multiarch>/webkit2gtk-4.1", relative to the working
+# under its build distro's libexec path with "/usr" rewritten to "././" (for
+# example "././/lib/x86_64-linux-gnu/webkit2gtk-4.1" from Debian or
+# "././/libexec/webkit2gtk-4.1" from Fedora), relative to the working
 # directory, so the launcher runs from usr/.
 cd "$APPDIR/usr" || exit 1
-exec "$APPDIR/usr/bin/levilauncher" "$@"
+exec "$APPDIR/usr/bin/levilauncher" "${args[@]}"

@@ -214,9 +214,9 @@ func (s *UserService) GetUserGamertagMap(usersRoot string) map[string]string {
 	return out
 }
 
-// SignOut removes the saved browser account from the launcher on macOS.
+// SignOut removes the saved browser account from the launcher on macOS and Linux.
 func (s *UserService) SignOut() string {
-	if runtime.GOOS != "darwin" {
+	if runtime.GOOS == "windows" {
 		return "ERR_AUTH_FAILED"
 	}
 	s.restoreAccount()

@@ -934,6 +934,18 @@
     "xbox_live": "Xbox Live",
     "refresh_session_aria": "Refresh Xbox Session",
     "xuid": "XUID: {{xuid}}",
+    "browser_signin": {
+      "title": "Sign in with Microsoft",
+      "cancel": "Cancel sign-in",
+      "instructions": "Open the Microsoft verification page, enter the code below, then sign in to your Microsoft account.",
+      "purpose": "This sign-in is used for your Xbox account and Microsoft Store install authorization. Use the Microsoft account that owns the game.",
+      "code_aria": "Microsoft sign-in code",
+      "open_page": "Open the Microsoft verification page",
+      "open_failed": "Could not open the browser",
+      "open_failed_desc": "Open https://www.microsoft.com/link manually and enter the code above.",
+      "expires": "This window closes automatically when you're done. The code is valid for about {{minutes}} minutes.",
+      "compat_note": "In compatibility mode, sign-in credentials are kept only until the launcher closes. Game install authorization is checked separately."
+    },
     "authorization": {
       "title": "Game licenses",
       "checking": "Checking",
