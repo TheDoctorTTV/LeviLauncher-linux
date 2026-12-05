@@ -34,27 +34,28 @@ LDAI_SHA256="992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3"
 # The same set for each package manager: a C toolchain, pkg-config, Node.js,
 # GTK 3 and WebKitGTK 4.1 headers, the GTK/GLib/gdk-pixbuf tools the GTK
 # bundling plugin runs, the SVG pixbuf loader, TLS for WebKit, desktop
-# schemas, the MinGW-w64 C++ cross compiler and nlohmann/json headers.
+# schemas, the MinGW-w64 C++ cross compiler, nlohmann/json headers and
+# zsyncmake (the .zsync file for AppImage delta updates).
 APT_PACKAGES=(
 	build-essential pkg-config git curl ca-certificates file perl
 	nodejs npm
 	libgtk-3-dev libwebkit2gtk-4.1-dev libgtk-3-bin libglib2.0-bin libgdk-pixbuf2.0-bin
 	librsvg2-common glib-networking gsettings-desktop-schemas
-	g++-mingw-w64-x86-64-posix nlohmann-json3-dev
+	g++-mingw-w64-x86-64-posix nlohmann-json3-dev zsync
 )
 DNF_PACKAGES=(
 	gcc gcc-c++ make pkgconf-pkg-config git curl ca-certificates file perl
 	nodejs npm
 	gtk3-devel webkit2gtk4.1-devel glib2 gdk-pixbuf2
 	librsvg2 glib-networking gsettings-desktop-schemas
-	mingw64-gcc-c++ mingw64-winpthreads-static json-devel
+	mingw64-gcc-c++ mingw64-winpthreads-static json-devel zsync
 )
 PACMAN_PACKAGES=(
 	base-devel pkgconf git curl ca-certificates file perl
 	nodejs npm
 	gtk3 webkit2gtk-4.1 glib2 gdk-pixbuf2
 	librsvg glib-networking gsettings-desktop-schemas
-	mingw-w64-gcc nlohmann-json
+	mingw-w64-gcc nlohmann-json zsync
 )
 
 install_packages=1
