@@ -171,7 +171,8 @@ fi
 
 # ---------------------------------------------------------------------------
 step "AppImage"
-APP_VERSION="$(sed -n 's/^ *version: *"\(.*\)".*/\1/p' build/config.yml | head -n1)"
+# The app version is info.version; the top-level "version" is the file format.
+APP_VERSION="$(sed -n '/^info:/,/^[^ ]/s/^  version: *"\([^"]*\)".*/\1/p' build/config.yml | head -n1)"
 [ -n "$APP_VERSION" ] || APP_VERSION="dev"
 OUTPUT="$OUTDIR/LeviLauncher-$APP_VERSION-x86_64.AppImage"
 # Gear Lever and AppImageUpdate read this from the AppImage, fetch the .zsync
