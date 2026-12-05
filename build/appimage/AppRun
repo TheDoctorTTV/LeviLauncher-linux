@@ -12,7 +12,7 @@ for name in LD_LIBRARY_PATH LD_PRELOAD GTK_PATH GTK_EXE_PREFIX GTK_DATA_PREFIX G
 	GTK_THEME GDK_BACKEND GDK_PIXBUF_MODULE_FILE GDK_PIXBUF_MODULEDIR GIO_MODULE_DIR \
 	GIO_EXTRA_MODULES GSETTINGS_SCHEMA_DIR GI_TYPELIB_PATH GST_PLUGIN_SYSTEM_PATH \
 	GST_PLUGIN_SYSTEM_PATH_1_0 GST_PLUGIN_SCANNER WEBKIT_EXEC_PATH WEBKIT_INJECTED_BUNDLE_PATH \
-	WEBKIT_DISABLE_DMABUF_RENDERER PYTHONHOME PYTHONPATH PATH XDG_DATA_DIRS XDG_CONFIG_DIRS; do
+	WEBKIT_DISABLE_DMABUF_RENDERER WEBKIT_DMABUF_RENDERER_FORCE_SHM WEBKIT_FORCE_DMABUF_RENDERER PYTHONHOME PYTHONPATH PATH XDG_DATA_DIRS XDG_CONFIG_DIRS; do
 	if [ -n "${!name+x}" ]; then
 		export "LEVI_HOST_$name=${!name}"
 	fi
@@ -24,22 +24,28 @@ for hook in "$APPDIR"/apprun-hooks/*.sh; do
 	[ -f "$hook" ] && source "$hook"
 done
 
-# Display backend. The GTK hook above forces X11; instead, in order:
-#   1. --wayland or --x11 on the command line (a terminal, or Gear Lever's
-#      launch arguments); AppRun consumes it, the launcher never sees it
-#   2. the current session: Wayland on a Wayland session, X11 otherwise
-# An inherited GDK_BACKEND is ignored: file managers and other launchers pass
-# down their own (often x11), which is not a choice the user made for this app.
-# It is still restored for the host programs the launcher starts.
+# Launch options that AppRun consumes (the launcher never sees them), from a
+# terminal or Gear Lever's launch arguments:
+#   --wayland / --x11  display backend (below)
+#   --shm              WebKit renderer: shared memory instead of DMA-BUF (below)
 backend=""
+renderer=""
 args=()
 for arg in "$@"; do
 	case "$arg" in
 	--wayland) backend=wayland ;;
 	--x11) backend=x11 ;;
+	--shm) renderer=shm ;;
 	*) args+=("$arg") ;;
 	esac
 done
+
+# Display backend. The GTK hook above forces X11; instead, in order:
+#   1. --wayland or --x11
+#   2. the current session: Wayland on a Wayland session, X11 otherwise
+# An inherited GDK_BACKEND is ignored: file managers and other launchers pass
+# down their own (often x11), which is not a choice the user made for this app.
+# It is still restored for the host programs the launcher starts.
 if [ -z "$backend" ]; then
 	if [ -n "${WAYLAND_DISPLAY:-}" ] || { [ "${XDG_SESSION_TYPE:-}" = wayland ] && [ -z "${DISPLAY:-}" ]; }; then
 		backend=wayland
@@ -49,11 +55,32 @@ if [ -z "$backend" ]; then
 fi
 export GDK_BACKEND="$backend"
 
-# WebKitGTK's DMA-BUF renderer fails on the NVIDIA proprietary driver: the
-# window freezes, goes blank on resize, and WebKitWebProcess aborts. Use the
-# shared-memory path there instead, unless the user has chosen a value.
-if [ -z "${WEBKIT_DISABLE_DMABUF_RENDERER+x}" ] && [ -e /proc/driver/nvidia/version ]; then
-	export WEBKIT_DISABLE_DMABUF_RENDERER=1
+# WebKit renderer. WebKit draws the page on the GPU and passes each frame to
+# the window in one of two ways:
+#   default  DMA-BUF: the frame stays on the GPU. Fastest.
+#   --shm    shared memory: the frame is copied through system memory. Still
+#            drawn on the GPU; for drivers whose DMA-BUF hand-off fails (older
+#            NVIDIA drivers: a blank or frozen window).
+# When WebKit cannot use the GPU at all, it draws on the CPU by itself.
+#
+# WEBKIT_DISABLE_DMABUF_RENDERER is always set, to 0 unless the user chose a
+# value: Wails sets it to 1 on NVIDIA when it is unset, and with WebKitGTK
+# 2.46 and later that turns GPU rendering off altogether, not only DMA-BUF.
+# A user who sets it to 1 still gets CPU rendering; --shm overrides it.
+#
+# WEBKIT_FORCE_DMABUF_RENDERER=1 is for Debian and Ubuntu builds of WebKitGTK,
+# which the AppImage may bundle: their disable-nvidia-dmabuf.patch silently
+# switches NVIDIA to shared memory, so every frame is read back from the GPU
+# and copied through the CPU (choppy scrolling, high CPU, at HiDPI sizes far
+# below 60 fps). This variable is the patch's own opt-out; upstream WebKit
+# ignores it. A value the user set is kept.
+if [ "$renderer" = shm ]; then
+	export WEBKIT_DISABLE_DMABUF_RENDERER=0 WEBKIT_DMABUF_RENDERER_FORCE_SHM=1
+else
+	if [ -z "${WEBKIT_DISABLE_DMABUF_RENDERER:-}" ]; then
+		export WEBKIT_DISABLE_DMABUF_RENDERER=0
+	fi
+	export WEBKIT_FORCE_DMABUF_RENDERER="${WEBKIT_FORCE_DMABUF_RENDERER:-1}"
 fi
 
 # glib-networking, so WebKit can load https:// content.

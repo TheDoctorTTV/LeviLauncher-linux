@@ -23,7 +23,8 @@ func platformWindowOptions(o application.WebviewWindowOptions) application.Webvi
 	o.Frameless = true
 	o.Linux = application.LinuxWindow{
 		Icon:             linuxWindowIcon,
-		WebviewGpuPolicy: application.WebviewGpuPolicyOnDemand,
+		// WebKitGTK treats on-demand as always and warns that it is deprecated.
+		WebviewGpuPolicy: application.WebviewGpuPolicyAlways,
 	}
 	return o
 }

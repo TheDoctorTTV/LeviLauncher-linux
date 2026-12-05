@@ -39,6 +39,9 @@ type AppConfig struct {
 	// CurrentInstance is the default instance of the command line ("use"),
 	// the instance commands act on when none is named.
 	CurrentInstance string `json:"current_instance,omitempty"`
+	// SaveDebugConsole copies the terminal output to console.log while the
+	// launcher runs with --debug (Linux). Without --debug it does nothing.
+	SaveDebugConsole bool `json:"save_debug_console,omitempty"`
 }
 
 const (

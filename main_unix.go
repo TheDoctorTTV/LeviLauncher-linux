@@ -20,6 +20,7 @@ import (
 	"github.com/liteldev/LeviLauncher/internal/apppath"
 	"github.com/liteldev/LeviLauncher/internal/cli"
 	"github.com/liteldev/LeviLauncher/internal/config"
+	"github.com/liteldev/LeviLauncher/internal/debugconsole"
 	"github.com/liteldev/LeviLauncher/internal/deeplink"
 	"github.com/liteldev/LeviLauncher/internal/discord"
 	"github.com/liteldev/LeviLauncher/internal/gameauth"
@@ -28,6 +29,7 @@ import (
 	"github.com/liteldev/LeviLauncher/internal/gameshell"
 	"github.com/liteldev/LeviLauncher/internal/launch"
 	"github.com/liteldev/LeviLauncher/internal/oslang"
+	"github.com/liteldev/LeviLauncher/internal/sysinfo"
 	"github.com/liteldev/LeviLauncher/internal/types"
 	"github.com/liteldev/LeviLauncher/internal/update"
 	"github.com/liteldev/LeviLauncher/internal/versionlaunch"
@@ -318,7 +320,24 @@ func main() {
 		diagnostics.HandleError("config.Load failed", err)
 		os.Exit(1)
 	}
+	// --debug with "Save console output" on (Settings, Linux): copy the
+	// terminal output, including GTK's and WebKit's own messages, to
+	// console.log. Before the window opens, so WebKit's helper processes
+	// inherit the copy.
+	if debugMode && c.SaveDebugConsole {
+		if path, err := debugconsole.Start(); err != nil {
+			log.Printf("[startup] failed to save the console output: %v", err)
+		} else if path != "" {
+			log.Printf("[startup] console log path: %s", path)
+		}
+	}
 	update.Init()
+	// --debug: an anonymous system description (distribution, kernel,
+	// firmware, CPU, memory, GPUs and drivers, session, graphics variables)
+	// in the log, for bug reports. Linux only.
+	if debugMode {
+		sysinfo.Log(update.GetAppVersion())
+	}
 
 	mc := app.NewMinecraft()
 	user := app.NewUserService(mc)
@@ -464,6 +483,14 @@ func main() {
 	w.OnWindowEvent(webviewReadyEvent, func(_ *application.WindowEvent) {
 		diagnostics.MarkStartupComplete()
 		deferredStartupOnce.Do(func() {
+			if debugMode {
+				// Once WebKit has set up rendering: which driver the window
+				// and WebKit's web process use, or whether they draw on the CPU.
+				go func() {
+					time.Sleep(5 * time.Second)
+					sysinfo.LogWebKitRenderer()
+				}()
+			}
 			go func() {
 				var wg sync.WaitGroup
 

@@ -167,6 +167,9 @@ export const SettingsPage: React.FC = () => {
     setGameExitBehavior,
     minimizeToTray,
     setMinimizeToTray,
+    debugConsoleAvailable,
+    saveDebugConsole,
+    setSaveDebugConsole,
     selectedTab,
     setSelectedTab,
     layoutMode,
@@ -996,6 +999,41 @@ export const SettingsPage: React.FC = () => {
                           isSelected={minimizeToTray}
                           onChange={(isSelected: boolean) => {
                             setMinimizeToTray(isSelected);
+                          }}
+                          className={"group"}
+                        >
+                          <Switch.Content>
+                            <Switch.Control
+                              className={"group-data-[selected]:bg-brand-500"}
+                            >
+                              <Switch.Thumb></Switch.Thumb>
+                            </Switch.Control>
+                            <span></span>
+                          </Switch.Content>
+                        </Switch>
+                      </div>
+                    </>
+                  )}
+
+                  {debugConsoleAvailable && (
+                    <>
+                      <Separator className="bg-surface-tertiary/50" />
+
+                      <div className="flex items-center justify-between">
+                        <div className="flex flex-col gap-1">
+                          <p className="font-medium">
+                            {t("settings.debug.save_console")}
+                          </p>
+                          <p className="text-xs text-muted dark:text-zinc-400">
+                            {t("settings.debug.save_console_desc")}
+                          </p>
+                        </div>
+                        <Switch
+                          aria-label={t("settings.debug.save_console")}
+                          size="sm"
+                          isSelected={saveDebugConsole}
+                          onChange={(isSelected: boolean) => {
+                            setSaveDebugConsole(isSelected);
                           }}
                           className={"group"}
                         >

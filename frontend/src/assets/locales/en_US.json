@@ -827,6 +827,10 @@
       "minimize_to_tray": "Hide to tray on close",
       "minimize_to_tray_desc": "Clicking the close button hides the launcher to the system tray instead of exiting; the minimize button still minimizes to the taskbar"
     },
+    "debug": {
+      "save_console": "Save console output (debug)",
+      "save_console_desc": "Copy everything the launcher prints to the terminal, including GTK and WebKit messages, to console.log in the launcher's logs folder (~/.local/state/LeviLauncher/Logs). Shown only with --debug. WebKit's own messages are included from the next launch."
+    },
     "troubleshoot": {
       "title": "Troubleshooting",
       "desc": "Check the runtimes, Windows settings, network, proxy and account licenses the launcher depends on. Takes up to a minute and changes nothing.",

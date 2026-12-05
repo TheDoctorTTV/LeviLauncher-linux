@@ -16,6 +16,9 @@ import {
   SetGameExitBehavior,
   GetMinimizeToTray,
   SetMinimizeToTray,
+  DebugConsoleAvailable,
+  GetSaveDebugConsole,
+  SetSaveDebugConsole,
   ListMinecraftProcesses,
   KillProcess,
   KillAllMinecraftProcesses,
@@ -89,6 +92,12 @@ export const useSettings = (i18n: { language: string }) => {
   const [gameExitBehavior, setGameExitBehaviorState] =
     useState<string>("reopen");
   const [minimizeToTray, setMinimizeToTrayState] =
+    useState<boolean>(false);
+
+  // Debug (Linux, only while the launcher runs with --debug)
+  const [debugConsoleAvailable, setDebugConsoleAvailable] =
+    useState<boolean>(false);
+  const [saveDebugConsole, setSaveDebugConsoleState] =
     useState<boolean>(false);
 
   // Tabs
@@ -342,6 +351,13 @@ export const useSettings = (i18n: { language: string }) => {
     }
   };
 
+  const setSaveDebugConsole = async (enable: boolean) => {
+    setSaveDebugConsoleState(enable);
+    if (await SetSaveDebugConsole(enable)) {
+      setSaveDebugConsoleState(!enable);
+    }
+  };
+
   const refreshSunTimes = async () => {
     setLoadingSunTimes(true);
     await fetchSunTimes();
@@ -522,6 +538,14 @@ export const useSettings = (i18n: { language: string }) => {
           setGameExitBehaviorState(exitBehavior);
           setMinimizeToTrayState(trayEnabled);
         } catch {}
+        try {
+          const [available, saveConsole] = await Promise.all([
+            DebugConsoleAvailable(),
+            GetSaveDebugConsole(),
+          ]);
+          setDebugConsoleAvailable(available);
+          setSaveDebugConsoleState(saveConsole);
+        } catch {}
       })
       .catch(() => {});
   }, []);
@@ -654,6 +678,11 @@ export const useSettings = (i18n: { language: string }) => {
     setGameExitBehavior,
     minimizeToTray,
     setMinimizeToTray,
+
+    // Debug
+    debugConsoleAvailable,
+    saveDebugConsole,
+    setSaveDebugConsole,
 
     // Tabs
     selectedTab,
