@@ -55,6 +55,8 @@ type githubReleaseAsset struct {
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
 	Size               int64  `json:"size"`
+	// Digest is "sha256:<hex>" for assets GitHub has hashed.
+	Digest             string `json:"digest"`
 }
 
 const (
@@ -168,7 +170,7 @@ func newTimedRequest(parent context.Context, method string, target string, timeo
 }
 
 func getReleaseAPIURLs() []string {
-	const oriUrl = "https://api.github.com/repos/LiteLDev/LeviLauncher/releases"
+	oriUrl := releasesAPIFor(runtime.GOOS)
 	return []string{
 		oriUrl,
 		"https://ghproxy.vip/" + oriUrl,
@@ -242,10 +244,10 @@ func selectUpdateReleaseFor(releases []githubRelease, version string, acceptBeta
 }
 
 func selectUpdateReleaseForPlatform(releases []githubRelease, version string, acceptBeta bool, goos, arch string) (githubRelease, bool) {
-	// Upstream releases carry no Linux build; the AppImage is built from the
-	// Linux fork and updated by replacing the file.
+	// Upstream releases carry no Linux build; the AppImage comes from the
+	// Linux fork's releases (see linuxrelease.go).
 	if goos == "linux" {
-		return githubRelease{}, false
+		return selectLinuxRelease(releases, version, acceptBeta, arch)
 	}
 	cur := strings.TrimPrefix(strings.TrimSpace(version), "v")
 	vCur, err1 := semver.NewVersion(cur)
@@ -496,7 +498,12 @@ func Update(version string) error {
 		return emitUpdateError("ERR_UPDATE_RESTART_FAILED", err)
 	}
 	eventsink.From(ctx).Emit(EventAppUpdateStatus, "restarting")
-	if err := restartProgram(exe); err != nil {
+	if runtime.GOOS == "linux" {
+		err = restartAppImage()
+	} else {
+		err = restartProgram(exe)
+	}
+	if err != nil {
 		return emitUpdateError("ERR_UPDATE_RESTART_FAILED", err)
 	}
 	return nil
@@ -604,6 +611,10 @@ func apply(ctx context.Context, version string, acceptBeta bool) (ApplyResult, e
 		}
 		res.InstallerPath = dmgPath
 		return res, nil
+	}
+
+	if runtime.GOOS == "linux" {
+		return applyAppImage(ctx, release, res)
 	}
 
 	if runtime.GOOS == "windows" && !utils.CanWriteDir(instDir) {

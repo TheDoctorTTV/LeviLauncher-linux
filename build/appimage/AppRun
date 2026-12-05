@@ -31,14 +31,18 @@ done
 backend=""
 renderer=""
 args=()
+apprun_flags=()
 for arg in "$@"; do
 	case "$arg" in
 	--wayland) backend=wayland ;;
 	--x11) backend=x11 ;;
 	--shm) renderer=shm ;;
-	*) args+=("$arg") ;;
+	*) args+=("$arg"); continue ;;
 	esac
+	apprun_flags+=("$arg")
 done
+# The launcher passes these on when it restarts itself after an update.
+export LEVI_APPRUN_FLAGS="${apprun_flags[*]}"
 
 # Display backend. The GTK hook above forces X11; instead, in order:
 #   1. --wayland or --x11

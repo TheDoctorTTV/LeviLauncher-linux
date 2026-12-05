@@ -33,7 +33,7 @@ var bundleVars = []string{
 var searchPathVars = []string{"PATH", "XDG_DATA_DIRS", "XDG_CONFIG_DIRS"}
 
 // appImageVars describe the AppImage itself and mean nothing to host programs.
-var appImageVars = []string{"APPDIR", "APPIMAGE", "ARGV0", "OWD"}
+var appImageVars = []string{"APPDIR", "APPIMAGE", "ARGV0", "OWD", "LEVI_APPRUN_FLAGS"}
 
 // InAppImage reports whether the launcher runs from an AppImage (or its
 // extracted AppDir).

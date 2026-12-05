@@ -5,11 +5,9 @@
 #   ./build-appimage.sh          build
 #   ./build-appimage.sh --clean  wipe the previous AppDir first
 #
-# Output: bin/LeviLauncher-<version>-x86_64.AppImage and its .zsync, for
-# delta updates in Gear Lever and AppImageUpdate. Upload both to the release.
-# The AppImage looks for updates in the latest GitHub release of
-# LEVI_UPDATE_REPO (default TheDoctorTTV/LeviLauncher-linux); set
-# LEVI_UPDATE_INFORMATION to embed a different update string instead.
+# Output: bin/LeviLauncher-<version>-x86_64.AppImage. Upload it to a GitHub
+# release tagged v<version> (ending in -linux); the launcher's own updater
+# finds it there.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,7 +46,7 @@ export GOROOT="$TOOLS/go" GOTOOLCHAIN=local CGO_ENABLED=1
 export PATH="$TOOLS/bin:$GOROOT/bin:$PATH"
 
 for tool in go wails3 linuxdeploy-x86_64.AppImage linuxdeploy-plugin-appimage-x86_64.AppImage \
-	linuxdeploy-plugin-gtk.sh pkg-config perl node npm gcc zsyncmake; do
+	linuxdeploy-plugin-gtk.sh pkg-config perl node npm gcc; do
 	command -v "$tool" >/dev/null || missing "$tool"
 done
 node_version="$(node --version | sed 's/^v//')"
@@ -175,25 +173,16 @@ step "AppImage"
 APP_VERSION="$(sed -n '/^info:/,/^[^ ]/s/^  version: *"\([^"]*\)".*/\1/p' build/config.yml | head -n1)"
 [ -n "$APP_VERSION" ] || APP_VERSION="dev"
 OUTPUT="$OUTDIR/LeviLauncher-$APP_VERSION-x86_64.AppImage"
-# Gear Lever and AppImageUpdate read this from the AppImage, fetch the .zsync
-# from the newest GitHub release, and download only the changed blocks.
-# appimagetool writes $OUTPUT.zsync when zsyncmake is installed.
-UPDATE_REPO="${LEVI_UPDATE_REPO:-TheDoctorTTV/LeviLauncher-linux}"
-UPDATE_INFORMATION="${LEVI_UPDATE_INFORMATION:-gh-releases-zsync|${UPDATE_REPO%%/*}|${UPDATE_REPO#*/}|latest|LeviLauncher-*-x86_64.AppImage.zsync}"
+# No update information or .zsync: the launcher updates itself from the
+# GitHub releases (internal/update).
 rm -f "$OUTPUT" "$OUTPUT.zsync"
 (
 	cd "$WORK"
-	ARCH=x86_64 LDAI_NO_APPSTREAM=1 LDAI_OUTPUT="$OUTPUT" LDAI_UPDATE_INFORMATION="$UPDATE_INFORMATION" \
+	ARCH=x86_64 LDAI_NO_APPSTREAM=1 LDAI_OUTPUT="$OUTPUT" \
 		linuxdeploy-plugin-appimage-x86_64.AppImage --appdir "$APPDIR"
 )
 [ -f "$OUTPUT" ] || die "no AppImage was produced"
 chmod +x "$OUTPUT"
-if [ ! -f "$OUTPUT.zsync" ]; then
-	# Older appimagetool builds write it to the working directory instead.
-	[ -f "$WORK/$(basename "$OUTPUT").zsync" ] && mv "$WORK/$(basename "$OUTPUT").zsync" "$OUTPUT.zsync"
-fi
-[ -f "$OUTPUT.zsync" ] || die "no .zsync was produced (is zsyncmake installed?)"
 
 step "Done"
-echo "Update information: $UPDATE_INFORMATION"
-ls -lh "$OUTPUT" "$OUTPUT.zsync"
+ls -lh "$OUTPUT"
