@@ -43,6 +43,19 @@ type Profile struct {
 	EnableDLSS        bool
 	DLSSQuality       string
 	CompatDebugLog    bool
+	NativeWayland     bool // Proton's winewayland.drv on a Wayland session (opt-in)
+}
+
+// usesNativeWayland reports whether the game runs on Wine's Wayland driver:
+// only when the user turned it on, with a Proton build (which ships
+// winewayland.drv), and on a Wayland session. Otherwise it stays on X11.
+func (p Profile) usesNativeWayland(env map[string]string) bool {
+	return p.NativeWayland && p.isProton() && env["WAYLAND_DISPLAY"] != ""
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // isProton reports whether the profile runs a Proton build's own Wine.
@@ -159,6 +172,7 @@ func profileFromSettings(s types.WineSettings) (Profile, error) {
 		EnableDLSS:       s.EnableDLSS,
 		DLSSQuality:      s.DLSSQuality,
 		CompatDebugLog:   s.CompatDebugLog,
+		NativeWayland:    s.NativeWayland,
 	}
 	if err != nil {
 		return p, err
@@ -234,7 +248,14 @@ func (p Profile) Environment() []string {
 		}
 	}
 	values["WINEPREFIX"] = p.Prefix
+	// Wine's own logging is off, except with --debug: then its errors (such as
+	// "Library X (which is needed by Y) not found"), module warnings and every
+	// DLL load go to the instance's wine-launch.log. fixme lines stay off; they
+	// are many and rarely matter.
 	values["WINEDEBUG"] = "-all"
+	if DebugLogging() {
+		values["WINEDEBUG"] = "fixme-all,warn+module,+loaddll"
+	}
 	overrides := []string{"mscoree,mshtml=", "winemenubuilder.exe=d"}
 	if p.isProton() {
 		files := filepath.Join(p.App, "files")
@@ -252,6 +273,20 @@ func (p Profile) Environment() []string {
 		}
 		values["WINESERVER"] = filepath.Join(files, "bin/wineserver")
 		values["WINELOADER"] = p.Wine
+		// Proton's own launch script puts lib/vkd3d before lib/wine on the
+		// builtin DLL path (Wine adds the x86_64-windows / i386-windows
+		// subfolders). Without it, wined3d cannot find libvkd3d-1.dll and
+		// libvkd3d-shader-1.dll, so d3dcompiler_47 fails to load, and with it
+		// any mod that imports d3dcompiler_47 (such as arke).
+		var dllPath []string
+		for _, dir := range []string{"lib/vkd3d", "lib/wine"} {
+			if info, err := os.Stat(filepath.Join(files, dir)); err == nil && info.IsDir() {
+				dllPath = append(dllPath, filepath.Join(files, dir))
+			}
+		}
+		if len(dllPath) > 0 {
+			values["WINEDLLPATH"] = strings.Join(dllPath, ":")
+		}
 		if p.Graphics != "wined3d" {
 			// DXVK and vkd3d-proton are copied into the prefix by PrepareMinecraft.
 			overrides = append(overrides, "d3d11,d3d10core,dxgi,d3d12,d3d12core=n")
@@ -259,6 +294,22 @@ func (p Profile) Environment() []string {
 	}
 	if p.Graphics == "wined3d" {
 		overrides = append(overrides, "d3d11,d3d10core,dxgi,d3d12,d3d12core=b")
+	}
+	if p.usesNativeWayland(values) {
+		// As Proton's own script does with PROTON_ENABLE_WAYLAND: Wine's
+		// Wayland driver instead of X11, so the game is not scaled through
+		// XWayland. Opt-in, like Proton: Wayland gives no window positioning.
+		overrides = append(overrides, "winex11.drv=d", "winewayland.drv=b")
+		setDefault := func(key, value string) {
+			if _, ok := values[key]; !ok {
+				values[key] = value
+			}
+		}
+		setDefault("WINE_WAYLAND_HACKS", "1")
+		setDefault("WAYLANDDRV_NO_IME", "1") // IME support is broken on some compositors
+		if locale := filepath.Join(p.App, "files/share/X11/locale"); isDir(locale) {
+			setDefault("XLOCALEDIR", locale) // libxkbcommon's compose tables
+		}
 	}
 	// The launcher's compatibility shim replaces any built-in XGameRuntime
 	// (GDK-Proton ships one) so that sign-in and the Store behave as on macOS.

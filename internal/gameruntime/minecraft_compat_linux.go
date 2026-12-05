@@ -25,6 +25,13 @@ var protonGraphicsDLLs = []struct{ dir, name string }{
 
 var protonNvapiDLLs = []string{"nvapi64.dll", "nvofapi64.dll"}
 
+// protonVkd3dLibs are the upstream vkd3d libraries that Wine's own wined3d
+// (and through it d3dcompiler_47) imports. Proton's template prefix
+// (share/default_pfx) has them in system32, but the launcher builds its prefix
+// with wineboot, which does not copy them; without them any DLL that imports
+// d3dcompiler_47, such as the arke shader mod, fails with "module not found".
+var protonVkd3dLibs = []string{"libvkd3d-1.dll", "libvkd3d-shader-1.dll"}
+
 // PrepareMinecraft installs and updates the launcher's compatibility shims
 // and, with a Proton build, its Vulkan renderers. Third-party replacements of
 // the shims already present in the prefix are preserved.
@@ -137,6 +144,15 @@ func (p Profile) installProtonDLLs(system string) error {
 		}
 		if err := copyDLL(source, dll.name); err != nil {
 			return fmt.Errorf("install %s from Proton: %w", dll.name, err)
+		}
+	}
+	for _, name := range protonVkd3dLibs {
+		source := filepath.Join(p.App, "files/lib/vkd3d/x86_64-windows", name)
+		if _, err := os.Stat(source); err != nil {
+			continue // Builds without a separate vkd3d folder link it into wined3d.
+		}
+		if err := copyDLL(source, name); err != nil {
+			return fmt.Errorf("install %s from Proton: %w", name, err)
 		}
 	}
 	if p.EnableDLSS {

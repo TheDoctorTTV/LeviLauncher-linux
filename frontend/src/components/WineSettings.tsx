@@ -419,6 +419,18 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
             ) : (
               <p className="text-xs leading-relaxed text-muted">{t("settings.wine.proton_options")}</p>
             )}
+            {proton && (
+              <ul className="divide-y divide-border/60 rounded-xl border border-border/70 px-4">
+                {switchRow(
+                  "native_wayland",
+                  "settings.wine.native_wayland",
+                  "settings.wine.native_wayland_desc",
+                  !!settings.nativeWayland,
+                  false,
+                  (nativeWayland) => applyImmediate({ nativeWayland }),
+                )}
+              </ul>
+            )}
           </div>
         )}
 

@@ -25,6 +25,7 @@ type WineSettings struct {
 	EnableDLSS        bool     `json:"enableDlss,omitempty"`        // enables DLSS (routed to MetalFX Temporal via NGX)
 	DLSSQuality       string   `json:"dlssQuality,omitempty"`       // auto | ultra_performance | performance | balanced | quality | dlaa
 	CompatDebugLog    bool     `json:"compatDebugLog,omitempty"`    // enables XGR_TRACE=1 & MCWINRT_TRACE=1
+	NativeWayland     bool     `json:"nativeWayland,omitempty"`     // Linux + Proton: Wine's Wayland driver instead of X11 (XWayland) on a Wayland session
 	Runtime           string   `json:"runtime,omitempty"`           // derived from the selected executable
 	RuntimeVersion    string   `json:"runtimeVersion,omitempty"`    // derived MetalSharp Wine version (e.g. "10.5")
 	D3DMetalVersions  []string `json:"d3dMetalVersions,omitempty"`  // derived available D3DMetal selector options

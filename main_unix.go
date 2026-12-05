@@ -24,6 +24,7 @@ import (
 	"github.com/liteldev/LeviLauncher/internal/discord"
 	"github.com/liteldev/LeviLauncher/internal/gameauth"
 	"github.com/liteldev/LeviLauncher/internal/gameconsole"
+	"github.com/liteldev/LeviLauncher/internal/gameruntime"
 	"github.com/liteldev/LeviLauncher/internal/gameshell"
 	"github.com/liteldev/LeviLauncher/internal/launch"
 	"github.com/liteldev/LeviLauncher/internal/oslang"
@@ -287,6 +288,9 @@ func main() {
 	}
 
 	autoLaunchVersion, debugMode := parseUnixArgs(os.Args[1:])
+	// --debug: debug-level launcher logs, Wine's loader messages in each
+	// instance's wine-launch.log, and the WebKit inspector (Ctrl+Shift+I).
+	gameruntime.SetDebugLogging(debugMode)
 	if err := apppath.EnsureDirs(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -436,8 +440,9 @@ func main() {
 		Mac: application.MacWindow{
 			TitleBar: application.MacTitleBarHiddenInsetUnified,
 		},
-		URL:            "/",
-		EnableFileDrop: true,
+		URL:             "/",
+		EnableFileDrop:  true,
+		DevToolsEnabled: debugMode,
 	}))
 
 	w.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {

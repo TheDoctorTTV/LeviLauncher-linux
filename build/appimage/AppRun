@@ -27,8 +27,10 @@ done
 # Display backend. The GTK hook above forces X11; instead, in order:
 #   1. --wayland or --x11 on the command line (a terminal, or Gear Lever's
 #      launch arguments); AppRun consumes it, the launcher never sees it
-#   2. GDK_BACKEND set by the user
-#   3. the session: Wayland on a Wayland session, X11 otherwise
+#   2. the current session: Wayland on a Wayland session, X11 otherwise
+# An inherited GDK_BACKEND is ignored: file managers and other launchers pass
+# down their own (often x11), which is not a choice the user made for this app.
+# It is still restored for the host programs the launcher starts.
 backend=""
 args=()
 for arg in "$@"; do
@@ -38,11 +40,8 @@ for arg in "$@"; do
 	*) args+=("$arg") ;;
 	esac
 done
-if [ -z "$backend" ] && [ -n "${LEVI_HOST_GDK_BACKEND:-}" ]; then
-	backend="$LEVI_HOST_GDK_BACKEND"
-fi
 if [ -z "$backend" ]; then
-	if [ "${XDG_SESSION_TYPE:-}" = wayland ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+	if [ -n "${WAYLAND_DISPLAY:-}" ] || { [ "${XDG_SESSION_TYPE:-}" = wayland ] && [ -z "${DISPLAY:-}" ]; }; then
 		backend=wayland
 	else
 		backend=x11

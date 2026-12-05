@@ -604,6 +604,8 @@
       "sync_ntsync": "NTSync",
       "linux_hud": "Performance overlay",
       "linux_hud_desc": "Show the DXVK frame-rate and GPU load overlay in the game.",
+      "native_wayland": "Native Wayland (experimental)",
+      "native_wayland_desc": "On a Wayland session, run the game on Wine's Wayland driver instead of XWayland, at your display's real resolution and scaling. Like Proton's own option, it is experimental: some windows may open in odd places. Off keeps X11.",
       "linux_ray_tracing_desc": "Enable DirectX Raytracing through VKD3D-Proton (requires an RTX-capable GPU and an RTX PBR pack in-game).",
       "linux_dlss_desc": "Enable NVIDIA DLSS through DXVK-NVAPI. Needs an NVIDIA RTX GPU.",
       "proton_options": "Frame rate limits, ray tracing and the performance overlay require a Proton build (install GDK-Proton above)."
