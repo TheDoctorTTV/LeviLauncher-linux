@@ -291,7 +291,10 @@ func main() {
 
 	autoLaunchVersion, debugMode := parseUnixArgs(os.Args[1:])
 	// --debug: debug-level launcher logs, Wine's loader messages in each
-	// instance's wine-launch.log, and the WebKit inspector (Ctrl+Shift+I).
+	// instance's wine-launch.log, system info and the WebKit renderer check.
+	// The in-window inspector (Ctrl+Shift+I) only works in non-production
+	// builds; the AppImage is built with the production tag, which turns it
+	// off. Use WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:9222 instead.
 	gameruntime.SetDebugLogging(debugMode)
 	if err := apppath.EnsureDirs(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
