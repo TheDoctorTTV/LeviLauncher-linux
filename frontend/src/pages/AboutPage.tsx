@@ -27,6 +27,8 @@ export default function AboutPage() {
   const repoUrl = "https://github.com/LiteLDev/LeviLauncher";
   const orgUrl = "https://github.com/LiteLDev";
   const licenseUrl = `${repoUrl}/blob/HEAD/COPYING`;
+  // Linux fork: this build comes from the fork, which takes its issues.
+  const forkUrl = "https://github.com/TheDoctorTTV/LeviLauncher-linux";
 
   const cardVariants: Variants = {
     hidden: { opacity: 0, y: 20 },
@@ -101,6 +103,35 @@ export default function AboutPage() {
                     </div>
                     <div className="text-sm text-muted dark:text-zinc-400">
                       {t("about.ll_authors")}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              {/* Linux fork: the Linux port's maintainer (English only, so
+                  upstream's translations stay untouched). */}
+              <div className="flex items-center justify-between gap-3 p-4 mt-3 rounded-2xl bg-surface/50 dark:bg-surface/5 border border-border dark:border-white/5">
+                <div className="flex items-center gap-3">
+                  <img
+                    src="https://avatars.githubusercontent.com/u/39390981?v=4"
+                    alt="TheDoctorTTV Avatar"
+                    className="w-14 h-14 rounded-full border-2 border-white dark:border-zinc-700 shadow-sm"
+                  />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-foreground dark:text-zinc-100 font-bold text-lg">
+                        TheDoctorTTV
+                      </span>
+                      <Chip
+                        size="sm"
+                        variant="soft"
+                        color={"accent"}
+                        className={"h-5"}
+                      >
+                        <Chip.Label>Linux port</Chip.Label>
+                      </Chip>
+                    </div>
+                    <div className="text-sm text-muted dark:text-zinc-400">
+                      Linux port maintainer
                     </div>
                   </div>
                 </div>
@@ -225,6 +256,14 @@ export default function AboutPage() {
                   />
                   <div className="flex flex-wrap items-center gap-3 mb-4">
                     <Button
+                      onPress={() => Browser.OpenURL(forkUrl)}
+                      variant={"secondary"}
+                      className={"bg-surface-secondary dark:bg-surface/10"}
+                    >
+                      {<FaGithub className="text-lg" />}
+                      GitHub · LeviLauncher-linux
+                    </Button>
+                    <Button
                       onPress={() => Browser.OpenURL(repoUrl)}
                       variant={"secondary"}
                       className={"bg-surface-secondary dark:bg-surface/10"}
@@ -252,6 +291,12 @@ export default function AboutPage() {
                   <p className="text-sm text-muted dark:text-zinc-400">
                     {t("about.license.tip")}
                   </p>
+                  {/* Linux fork: GPL-3.0 section 5(a) asks a modified version
+                      to say that it was modified. */}
+                  <p className="mt-2 text-sm text-muted dark:text-zinc-400">
+                    This Linux build is a modified version of LeviLauncher,
+                    maintained by TheDoctorTTV in LeviLauncher-linux.
+                  </p>
                   <p className="mt-2 text-sm text-muted dark:text-zinc-400">
                     {t("about.third_party")}
                   </p>
@@ -270,7 +315,7 @@ export default function AboutPage() {
                   <div className="flex gap-2">
                     <Button
                       size="sm"
-                      onPress={() => Browser.OpenURL(`${repoUrl}/issues`)}
+                      onPress={() => Browser.OpenURL(`${forkUrl}/issues`)}
                       variant={"secondary"}
                       className={"bg-surface-secondary dark:bg-surface/10"}
                     >
@@ -279,7 +324,7 @@ export default function AboutPage() {
                     </Button>
                     <Button
                       size="sm"
-                      onPress={() => Browser.OpenURL(`${repoUrl}`)}
+                      onPress={() => Browser.OpenURL(forkUrl)}
                       variant={"primary"}
                       className={
                         "bg-brand-500 brand-primary-foreground shadow-lg shadow-brand-900/20"

@@ -40,7 +40,8 @@ export const STORE_URLS = {
   buy: "https://www.xbox.com/games/store/minecraft/9nblggh537bl",
   devices: "https://account.microsoft.com/devices/content",
   orders: "https://account.microsoft.com/billing/orders",
-  releases: "https://github.com/LiteLDev/LeviLauncher/releases",
+  // Linux fork: this build is released from the fork.
+  releases: "https://github.com/TheDoctorTTV/LeviLauncher-linux/releases",
 } as const;
 
 const SETTINGS_URIS = {

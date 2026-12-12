@@ -19,6 +19,16 @@ Upstream files tagged `//go:build windows || darwin` that `main_unix.go` calls
 need `|| linux` added (as `window_fit.go` has). The root `Taskfile.yml`
 keeps the fork's `linux: ./build/appimage/Taskfile.yml` include line.
 
+Fork-only blocks in upstream files are marked with a `Linux fork:` comment, so
+they are easy to find when a merge conflicts:
+
+- `frontend/src/pages/AboutPage.tsx`: the Linux port maintainer entry, the
+  fork's GitHub button, the "modified version" notice (GPL-3.0 section 5(a)),
+  and the Issue and Star / Fork buttons pointing at the fork. The text is
+  English only, so upstream's language files stay untouched.
+- `frontend/src/utils/DiagnosticsContext.tsx`: the troubleshooting "releases"
+  link points at the fork's releases.
+
 ## Building the AppImage
 
 Build inside a Debian 13 distrobox, with Wails' built-in Task:
