@@ -20,15 +20,15 @@ need `|| linux` added (as `window_fit.go` has).
 
 ## Building the AppImage
 
-`./build-appimage.sh` (`--clean` to wipe the previous AppDir) is run from the
+`./build-linux-appimage.sh` (`--clean` to wipe the previous AppDir) is run from the
 host, and builds inside a Debian 13 distrobox:
 
 ```
-host: build-appimage.sh
+host: build-linux-appimage.sh
   ├─ no distrobox?            → error
   ├─ no "Debian" box?         → distrobox create (debian-toolbox:13)
-  └─ distrobox enter Debian -- build-appimage.sh
-        box: tools missing?   → install-build-deps.sh (apt, asks for sudo)
+  └─ distrobox enter Debian -- build-linux-appimage.sh
+        box: tools missing?   → install-linux-build-deps.sh (apt, asks for sudo)
              build            → bin/LeviLauncher-<version>-x86_64.AppImage
 ```
 
@@ -38,12 +38,12 @@ host: build-appimage.sh
   would make an AppImage that older distros cannot start).
 - The box shares `$HOME`, so the project, `bin/` and
   `.appimage-build/tools/` are the same paths inside and out.
-- `BOX=<name> ./build-appimage.sh` uses another box. The script knows it is
+- `BOX=<name> ./build-linux-appimage.sh` uses another box. The script knows it is
   in a box from distrobox's `CONTAINER_ID` variable.
 
 ## Versions and updates
 
-- The version is `info.version` in `build/config.yml`. `build-appimage.sh`
+- The version is `info.version` in `build/config.yml`. `build-linux-appimage.sh`
   names the AppImage from it: `LeviLauncher-<version>-x86_64.AppImage`.
 - Linux versions end in `-linux` (`1.2.1-linux`). Release tags are `v` plus
   the version (`v1.2.1-linux`).

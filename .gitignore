@@ -57,5 +57,5 @@ build/windows/nsis/wails_tools.nsh
 build/windows/wails.exe.manifest
 build/windows/info.json
 
-# build-appimage.sh
+# build-linux-appimage.sh
 /.appimage-build/

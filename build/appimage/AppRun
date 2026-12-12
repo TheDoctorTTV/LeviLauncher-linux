@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AppRun for the LeviLauncher AppImage. build-appimage.sh installs it.
+# AppRun for the LeviLauncher AppImage. build-linux-appimage.sh installs it.
 set -u
 
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Builds the LeviLauncher AppImage on x86_64, inside a Debian 13 distrobox.
 # Run it from the host: it creates the box the first time, then runs itself
-# in it and installs missing build tools there (./install-build-deps.sh).
+# in it and installs missing build tools there (./install-linux-build-deps.sh).
 #
-#   ./build-appimage.sh          build
-#   ./build-appimage.sh --clean  wipe the previous AppDir first
-#   BOX=<name> ./build-appimage.sh   use another distrobox
+#   ./build-linux-appimage.sh          build
+#   ./build-linux-appimage.sh --clean  wipe the previous AppDir first
+#   BOX=<name> ./build-linux-appimage.sh   use another distrobox
 #
 # Output: bin/LeviLauncher-<version>-x86_64.AppImage. Upload it to a GitHub
 # release tagged v<version> (ending in -linux); the launcher's own updater
@@ -39,7 +39,7 @@ die() {
 	printf '\033[1;31merror:\033[0m %s\n' "$*" >&2
 	exit 1
 }
-missing() { die "$1 is missing; run ./install-build-deps.sh"; }
+missing() { die "$1 is missing; run ./install-linux-build-deps.sh"; }
 version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
 
 [ "$(uname -m)" = "x86_64" ] || die "only x86_64 is supported (GDK-Proton and Minecraft are x86_64)"
@@ -61,7 +61,7 @@ if [ -z "${CONTAINER_ID:-}" ]; then
 	# distrobox shares $HOME, so the project is at the same path inside the
 	# box. Entering also starts the box when it is stopped.
 	step "Building inside the '$BOX' distrobox"
-	exec distrobox enter "$BOX" -- "$ROOT/build-appimage.sh" "$@"
+	exec distrobox enter "$BOX" -- "$ROOT/build-linux-appimage.sh" "$@"
 fi
 
 # ---------------------------------------------------------------- in the box
@@ -70,7 +70,7 @@ export PATH="$TOOLS/bin:$GOROOT/bin:$PATH"
 
 # Install the build tools in the box the first time (or when one is missing).
 deps_ok() {
-	# install-build-deps.sh writes .levi-version after unpacking Go, and
+	# install-linux-build-deps.sh writes .levi-version after unpacking Go, and
 	# go.env holds Go's defaults (GOPROXY...). Either missing = a broken Go.
 	[ -f "$TOOLS/go/.levi-version" ] && [ -f "$GOROOT/go.env" ] || return 1
 	for tool in go wails3 linuxdeploy-x86_64.AppImage linuxdeploy-plugin-appimage-x86_64.AppImage \
@@ -82,7 +82,7 @@ deps_ok() {
 }
 if ! deps_ok; then
 	step "Build dependencies missing in the box, installing them"
-	"$ROOT/install-build-deps.sh"
+	"$ROOT/install-linux-build-deps.sh"
 	hash -r
 fi
 

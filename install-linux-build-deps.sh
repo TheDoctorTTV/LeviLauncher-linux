@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Installs what build-appimage.sh needs, on x86_64.
+# Installs what build-linux-appimage.sh needs, on x86_64.
 #
-#   ./install-build-deps.sh                 install everything
-#   ./install-build-deps.sh --no-packages   skip the system packages
+#   ./install-linux-build-deps.sh                 install everything
+#   ./install-linux-build-deps.sh --no-packages   skip the system packages
 #
 # - System packages, through the distro's package manager (asks for sudo):
 #   apt (Debian, Ubuntu and derivatives), dnf (Fedora and derivatives) or
@@ -122,7 +122,7 @@ if [ "$install_packages" = 1 ]; then
 	step "System packages ($family, ${distro:-unknown distro})"
 	# Keep a Node.js that is already installed, whatever package provides it
 	# (nodejs-lts-*, NodeSource, nvm...): asking for "nodejs" would conflict
-	# with it or replace it. build-appimage.sh checks its version.
+	# with it or replace it. build-linux-appimage.sh checks its version.
 	if command -v node >/dev/null && command -v npm >/dev/null; then
 		echo "Using the installed Node.js $(node --version)"
 		drop_node() {
@@ -188,4 +188,4 @@ WAILS_DIR="$(go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3)"
 install -m 0755 "$WAILS_DIR/internal/commands/linuxdeploy-plugin-gtk.sh" "$TOOLS/bin/linuxdeploy-plugin-gtk.sh"
 
 step "Done"
-echo "Build with ./build-appimage.sh"
+echo "Build with ./build-linux-appimage.sh"
