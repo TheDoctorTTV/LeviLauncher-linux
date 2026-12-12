@@ -54,8 +54,6 @@ host: build-appimage.sh
   `1.2.0-beta.7` is older than `1.2.0`. Do not take upstream's beta number
   for a Linux release: bump the patch number past the last Linux release
   instead.
-- Releases before `v1.2.1-linux` checked upstream for updates, so they need
-  one manual download of a newer AppImage.
 
 ## Window size
 
