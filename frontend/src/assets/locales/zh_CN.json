@@ -20,8 +20,6 @@
     "home": "首页",
     "local_install": "本地安装",
     "mods": "模组",
-    "mod_details": "模组详情",
-    "package_details": "包详情",
     "updating": "启动器更新"
   },
   "theme": {
@@ -29,7 +27,7 @@
   },
   "launcherpage": {
     "launch_button": "启动",
-    "content_manage": "内容管理",
+    "content_manage": "资源管理",
     "go_version_settings": "实例设置",
     "manage_versions": "实例列表",
     "search_versions": "搜索实例名称或游戏版本",
@@ -151,7 +149,7 @@
       "launch_dependencies": "若缺少 GameInput、Visual C++ 运行库或 Gaming Services，LeviLauncher 会在启动前引导你完成安装。",
       "mods_card": "模组卡片会显示当前实例已启用的模组，点击即可进入完整的模组页面。",
       "content_counts_card": "内容管理卡片会显示世界、资源包和行为包数量，点击对应行可直接进入页面。",
-      "content_download_sources": "下载卡片可直接进入 CurseForge 和 LeviMC 模组，方便在启动器内获取内容。",
+      "content_download_sources": "资源中心卡片可直接浏览 LeviMC 和 CurseForge，方便在启动器内获取内容。",
       "settings_personalize": "可在设置中调整主题、配色、背景等外观选项，让启动器更符合你的使用习惯。",
       "settings_storage_path": "你可以在设置中修改存储路径；迁移或保存内容前，请先确认目标目录可写。",
       "download_mirror": "如果下载速度较慢，可在设置中切换镜像源或检查相关网络选项。",
@@ -165,7 +163,8 @@
     "content": {
       "none": "尚未安装模组"
     },
-    "manage": "管理模组"
+    "manage": "管理模组",
+    "by_author": "作者 {{author}}"
   },
   "download_manager": {
     "install_prompt": {
@@ -338,7 +337,10 @@
       "wine_bridge_failed_toast": "游戏与 LeviLamina 已安装完成，但 LeviWineBridge 安装失败。",
       "wine_bridge_failed_title": "LeviWineBridge 安装未完成",
       "wine_bridge_failed_body": "游戏与 LeviLamina 已就绪，你可以直接启动游戏，或稍后前往模组目录重新安装 LeviWineBridge。",
-      "wine_bridge_open_catalog": "前往安装 LeviWineBridge"
+      "wine_bridge_open_catalog": "前往安装 LeviWineBridge",
+      "pending_mod_hint": "实例创建后将安装 {{name}} {{version}}。",
+      "pending_mod_installing": "正在安装 {{name}}…",
+      "pending_mod_failed_title": "实例已创建，但 {{name}} 安装失败"
     },
     "customappx": {
       "modal": {
@@ -663,6 +665,10 @@
         "preset_custom": "自定义",
         "save_success": "GitHub 代理已保存",
         "save_failed": "保存 GitHub 代理失败"
+      },
+      "run_hooks": {
+        "title": "运行钩子命令",
+        "desc": "运行包在安装或卸载时执行的命令（lip 的 run_hooks）。新的或有变化的命令会先列出，由你确认。"
       }
     },
     "mirror_source": {
@@ -919,7 +925,8 @@
     "remove": "移除",
     "tip": "提示",
     "feature_unavailable": "该功能暂时不可用",
-    "unknown": "未知"
+    "unknown": "未知",
+    "import_resources": "导入资源"
   },
   "useravatar": {
     "xbox_live": "Xbox Live",
@@ -982,8 +989,6 @@
     "sort_time": "时间",
     "sort_asc": "升序",
     "sort_desc": "降序",
-    "drop_hint": "拖入 .mcworld/.mcpack/.mcaddon 以导入",
-    "import_button": "导入",
     "transfer_resources_button": "转移内容",
     "transfer_resources_title": "转移内容到其他实例",
     "transfer_resources_body_overview": "当前实例中的全部资源包、行为包、皮肤包和世界都会复制到目标实例。请选择目标实例。",
@@ -1034,7 +1039,8 @@
     "sort_old_new": "从旧到新",
     "sort_new_old": "从新到旧",
     "previous_screenshot": "上一张截图",
-    "next_screenshot": "下一张截图"
+    "next_screenshot": "下一张截图",
+    "packages": "全部包"
   },
   "versions": {
     "info": {
@@ -1365,6 +1371,7 @@
     "ERR_PKG_VERSION_REQUIRED": "需要指定包的版本",
     "ERR_PKG_LOCAL_NOT_FOUND": "找不到包文件或文件夹。",
     "ERR_PKG_LOCAL_NOT_A_PACKAGE": "不是 LeviMC 包（缺少 lip.toml）。",
+    "ERR_WORLD_EXISTS_SKIPPED": "世界已存在，已跳过。",
     "ERR_PKG_INSTALL_FAILED": "安装包失败",
     "ERR_PKG_UNINSTALL_FAILED": "卸载包失败",
     "ERR_PKG_QUERY_FAILED": "查询包状态失败",
@@ -1392,6 +1399,7 @@
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_INSTALL_FAILED": "部分模组包安装失败",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_MISSING": "部分模组包未能恢复",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_VERSION_MISMATCH": "部分模组包版本与备份不一致",
+    "ERR_INSTANCE_BACKUP_RESTORE_CONFIG_MOD_MISSING": "部分模组配置未恢复，因为对应的模组未安装",
     "ERR_AUTH_FAILED": "微软账户登录或授权失败，请检查网络后重试。",
     "ERR_AUTH_BROWSER_STORE_UNAVAILABLE": "当前登录未获得 Microsoft Store 安装授权，请重新登录拥有游戏的微软账户后重试。",
     "ERR_AUTH_TIMEOUT": "登录已超时，请重试。",
@@ -1450,7 +1458,31 @@
     "ERR_UPGRADE_INSTALLER_NOT_FOUND": "找不到已下载的安装包，请重新下载。",
     "ERR_UPGRADE_INSTALLER_NOT_SPECIFIED": "未选择安装包。",
     "ERR_UWP_DELTA_UNAVAILABLE": "这个版本无法只下载变动部分来升级（服务器或安装包不支持），请改为下载完整安装包。",
-    "ERR_UWP_DELTA_DOWNLOAD": "下载变动区块失败。请检查网络后重试，实例未作任何改动。"
+    "ERR_UWP_DELTA_DOWNLOAD": "下载变动区块失败。请检查网络后重试，实例未作任何改动。",
+    "ERR_UNSUPPORTED_FILE": "不支持的文件或文件夹。请导入 .mcworld、.mcpack、.mcaddon、.mcmod、.mcmodpack、.zip、.toml、.dll 或文件夹。",
+    "ERR_NOT_A_MODPACK": "不是整合包。.mcmodpack 文件必须是 ZIP 压缩包，且其 lip.toml 依赖 \"@modpack\" 和游戏（github.com/LiteLDev/minecraft）。",
+    "ERR_FILE_NOT_FOUND": "找不到文件或文件夹。",
+    "ERR_ARKE_GAME_UNSUPPORTED": "Arke 没有适用于该实例游戏版本的版本。",
+    "ERR_ARKE_NEEDS_LL_CHANGE": "Arke 需要的 LeviLamina 版本与该实例不同。请先在 LeviMC 的 Arke 页面安装 Arke，再安装光影包。",
+    "ERR_PKG_INDEX_UNAVAILABLE": "无法连接模组目录（levimc.org）。",
+    "ERR_MODCFG_PATH": "无法打开此配置文件。",
+    "ERR_MODCFG_READ": "无法读取配置文件。",
+    "ERR_MODCFG_PARSE": "配置文件不是有效的 JSON 或 TOML，无法编辑。",
+    "ERR_MODCFG_VALUE": "无法将此值写入文件。",
+    "ERR_MODCFG_WRITE": "无法写入配置文件。",
+    "ERR_MODPACK_PACKAGE_STATE": "无法读取此实例已安装的包。",
+    "ERR_MODPACK_EXPORT": "无法写入整合包。",
+    "ERR_MODPACK_INVALID_METADATA": "整合包的名称、ID 或版本无效。",
+    "ERR_MODPACK_OUTPUT": "无法将整合包保存到该位置。",
+    "ERR_MODPACK_READ": "无法读取整合包：其中没有有效的 lip.toml。",
+    "ERR_MODPACK_NO_CLIENT_ENTRY": "此包没有适用于 Minecraft 客户端的内容。",
+    "ERR_MODPACK_NO_GAME_DEPENDENCY": "此整合包没有声明所需的 Minecraft 或 LeviLamina。",
+    "ERR_MODPACK_LOADER_DB": "无法加载 LeviLamina 版本列表，请检查网络后重试。",
+    "ERR_MODPACK_NO_GAME": "没有满足此整合包要求的正式版 Minecraft。",
+    "ERR_MODPACK_NO_GAME_VERSION": "此实例的游戏版本未知，或不是 1.21.130 这样的版本号，无法导出为整合包。",
+    "ERR_OPTIONS_NOT_FOUND": "该玩家还没有 options.txt，请先用该玩家启动游戏。",
+    "ERR_OPTIONS_INVALID": "键不能包含“:”，值不能包含换行。",
+    "ERR_OPTIONS_NO_PLAYER": "该实例还没有玩家档案，请先启动游戏并登录。"
   },
   "filemanager": {
     "sort": {
@@ -1473,9 +1505,6 @@
     }
   },
   "mods": {
-    "import_button": "导入 .mcmod",
-    "file_filter_mcmod": "LeviLauncher 模组 (*.mcmod)",
-    "file_filter_package": "LeviMC 包（*.zip、*.toml）",
     "file_filter_all": "所有文件 (*.*)",
     "importing_title": "正在导入…",
     "importing_body": "请稍候，正在处理所选文件。",
@@ -1491,10 +1520,6 @@
     "field_entry": "入口",
     "field_author": "作者",
     "confirm_delete_body": "确定要删除此{{type}}吗？此操作不可撤销。",
-    "dll_modal_title": "导入 DLL 模组",
-    "dll_name": "模组名称",
-    "dll_type": "类型",
-    "dll_version": "版本",
     "err_invalid_name": "实例名或模组名无效",
     "err_access_versions_dir": "无法访问实例目录",
     "err_create_target_dir": "创建目标目录失败",
@@ -1517,7 +1542,6 @@
     "toggle_desc_on": "模组已启用，启动游戏时会加载。",
     "toggle_desc_off": "模组已关闭，启动游戏时不会加载。",
     "only_enabled": "仅显示已启用的模组",
-    "drop_hint": "拖入 .mcmod 文件以导入模组",
     "err_pkg_install_failed_suggestion": "安装失败。请确认实例和 LeviLamina 安装正常后重试。",
     "rc_warning": {
       "title": "实验性版本警告",
@@ -1527,6 +1551,27 @@
     },
     "action_update": "更新",
     "action_uninstall": "卸载",
+    "action_configure": "配置",
+    "config_rejected": "修改未生效",
+    "config_no_null": "TOML 不支持 null 值。",
+    "config_discard": "放弃并关闭",
+    "config_unsaved": "有 {{n}} 个文件的修改尚未保存，关闭将丢弃这些修改。",
+    "config_none": "此模组没有配置文件。",
+    "config_schema_used": "Schema：{{ref}}",
+    "config_schema_unused": "未使用 schema：{{reason}}",
+    "config_json_note": "保存 JSON 文件会删除其中的注释。",
+    "config_invalid": "无效",
+    "config_remove": "删除 {{name}}",
+    "config_number": "数字",
+    "config_set_value": "设置值",
+    "config_new_key": "新键名",
+    "config_add": "添加",
+    "config_type_string": "文本",
+    "config_type_number": "数字",
+    "config_type_boolean": "布尔",
+    "config_type_object": "对象",
+    "config_type_array": "数组",
+    "config_type_null": "空值",
     "action_promote_install": "标记为手动安装",
     "action_promote_install_success": "{{name}} 已标记为手动安装，不会被自动清理",
     "action_promote_install_failed_no_version": "未找到该包的已安装版本",
@@ -1557,7 +1602,7 @@
     "decline": "不同意，退出"
   },
   "contentdownload": {
-    "title": "内容下载"
+    "title": "资源中心"
   },
   "curseforge": {
     "title": "CurseForge",
@@ -1575,9 +1620,7 @@
     "select_category": "选择分类",
     "sort_by": "排序",
     "select_sort": "选择排序",
-    "no_results": "未找到结果",
     "by_author": "作者：{{author}}",
-    "no_description": "暂无简介。",
     "downloads": "下载量",
     "updated": "更新时间",
     "created": "创建时间",
@@ -1586,8 +1629,6 @@
     "mod_not_found": "未找到该内容",
     "go_back": "返回",
     "by": "作者",
-    "updated_date": "更新于 {{date}}",
-    "download_count": "{{count}} 次下载",
     "install_action": "安装",
     "website": "官网",
     "source": "源码",
@@ -1621,9 +1662,16 @@
       "success_desc": "内容已成功导入到选定的实例。",
       "failed_msg": "导入失败",
       "next": "下一步",
-      "close": "关闭"
+      "close": "关闭",
+      "installing_title": "正在安装",
+      "installing_body": "正在通过包管理安装文件…",
+      "package_success_msg": "安装成功",
+      "package_success_desc": "内容已作为包安装，包管理会跟踪它，可用于更新或卸载。",
+      "also_installs": "同时安装与其一起发布的另一部分：{{files}}",
+      "arke_check": "检查 Arke",
+      "arke_installing_body": "正在检查运行光影所需的 Arke，未安装时会自动安装…",
+      "shader_success_desc": "光影包已作为包安装到 Arke 的 shaderpacks 文件夹，包管理会跟踪它。进入游戏后，点击左上角的 Arke 设置按钮选择它。"
     },
-    "mod_details_aria_label": "模组详情",
     "loading_description": "正在加载描述…",
     "mod_tabs": {
       "description": "描述",
@@ -1640,19 +1688,21 @@
         "downloads": "下载量",
         "actions": "操作"
       }
-    }
+    },
+    "shaders_class": "光影（Arke）"
   },
   "catalog": {
-    "search_placeholder": "搜索模组…",
+    "search_placeholder": "搜索资源…",
     "sort_by": "排序",
     "select_sort": "选择排序",
-    "no_description": "暂无简介",
+    "no_description": "暂无简介。",
+    "no_results": "没有匹配的资源。",
     "ll_version_label": "LeviLamina 版本",
     "ll_version_placeholder": "选择 LeviLamina 版本",
-    "ll_all_versions": "所有 LeviLamina 版本",
+    "ll_all_versions": "全部 LeviLamina 版本",
     "game_version_label": "游戏版本",
     "game_version_placeholder": "选择游戏版本",
-    "game_all_versions": "所有游戏版本",
+    "game_all_versions": "全部游戏版本",
     "mapping_unavailable_hint": "暂时无法获取 LeviLamina 版本信息，已关闭 LeviLamina 版本筛选以免匹配错误。",
     "files": {
       "game_versions_unknown": "未找到匹配的游戏版本",
@@ -1688,31 +1738,35 @@
       "current_installed_version_label": "当前已安装版本",
       "checking_current_installed_version": "正在检查当前已安装版本…",
       "prerelease": "预发布",
+      "modpack": "整合包",
       "released_on": "发布于 {{date}}",
-      "no_client_variant": "此模组没有可在 {{platform}} 客户端上安装的变体，LeviLauncher 无法安装。"
+      "no_client_variant": "此模组没有可在 {{platform}} 客户端上安装的变体，LeviLauncher 无法安装。",
+      "new_instance_hint": "版本 {{version}} 可在 Minecraft {{gameVersion}} + LeviLamina {{llVersion}} 上运行，可以为它新建一个该游戏版本的实例。",
+      "new_instance_hint_game": "版本 {{version}} 可在 Minecraft {{gameVersion}} 上运行，可以为它新建一个该游戏版本的实例。",
+      "new_instance_button": "新建 Minecraft {{gameVersion}} 实例"
     },
     "guide": {
       "open_button": "开发者指南",
-      "title": "LeviMC 模组开发者指南",
-      "description": "如果你希望自己的模组出现在 LeviLauncher 的 LeviMC 模组页面中，请按照文档在仓库中提供 lip.toml 并发布。",
+      "title": "LeviMC 开发者指南",
+      "description": "如果你希望自己的模组出现在 LeviLauncher 的 LeviMC 页面中，请按照文档在仓库中提供 lip.toml 并发布。",
       "manifest_hint": "当模组最新版本的 lip.toml 中有 side = \"client\" 且 platform = \"win-x64\" 的条目时，LeviLauncher 才会收录它，并安装与之匹配的变体：优先 \"client\"，其次默认变体 \"\"，其余按名称排序。",
       "variant_hint": "请为每个支持的运行端和平台各添加一个条目，例如在服务端条目旁添加 side = \"client\"、platform = \"win-x64\" 的 [[variants.\"\"]] 条目。在 [info] tags 中使用 \"library\"、\"economy\" 等推荐标签，模组就会出现在对应的筛选中。",
       "docs_button": "查看完整规范",
       "close_button": "关闭"
     },
-    "title": "LeviMC 模组",
+    "title": "LeviMC",
     "sort_options": {
       "relevance": "相关性",
       "popularity": "热度",
-      "stars": "星标",
       "updated": "最近更新",
       "newest": "最新发布"
     },
     "filters": {
       "title": "筛选",
       "title_count": "筛选（{{count}}）",
-      "clear": "清除所有筛选",
+      "clear": "清除全部筛选",
       "active": "已选筛选条件",
+      "category": "类别",
       "tags": "标签",
       "other_tags": "其他标签",
       "license": "许可证",
@@ -1727,6 +1781,12 @@
       "depends_on": "依赖 {{name}}",
       "more_by_owner": "{{owner}} 的更多项目",
       "more_tags": "另外 {{count}} 项"
+    },
+    "category": {
+      "mod": "模组",
+      "modpack": "整合包",
+      "addon": "附加包",
+      "world": "世界"
     },
     "tags": {
       "adventure": "冒险",
@@ -1757,9 +1817,10 @@
       "none": "无许可证"
     },
     "variant_default": "默认",
-    "mod_id": "模组 ID",
-    "by_author_inline": "作者 {{author}}",
-    "package_details_aria_label": "包详情",
+    "mod_id": "资源 ID",
+    "by_author_inline": "作者：{{author}}",
+    "downloads_count": "{{value}} 次下载",
+    "updated_date": "更新于 {{date}}",
     "task_console": {
       "title_install": "安装中",
       "title_upgrade": "升级中",
@@ -2665,7 +2726,7 @@
         "title": "GitHub（LeviLamina 与模组）"
       },
       "ep_levimc": {
-        "title": "levimc.org（模组目录）"
+        "title": "levimc.org"
       },
       "ep_github_proxy": {
         "title": "GitHub 代理（{{proxy}}）",
@@ -2731,15 +2792,196 @@
     "retry_in_game": "请回到游戏重新点击登录。"
   },
   "deeplink": {
-    "dialog_notice": "来自网站或其他应用的 levilauncher:// 链接请求安装此模组。在你选择实例并确认之前，不会安装任何内容。",
+    "dialog_notice": "来自网站或其他应用的 levimc:// 链接请求安装此模组。在你选择实例并确认之前，不会安装任何内容。",
     "mod_label": "模组",
     "compatible_only": "仅列出游戏版本受此模组支持的实例。",
     "no_compatible_instance": "你的实例都不是此模组支持的游戏版本，因此列出全部实例。",
-    "not_in_catalog": "链接请求的 {{id}} 不在 LeviMC 模组目录中，或无法查询。未安装任何内容。",
+    "not_in_catalog": "链接请求的 {{id}} 不在 LeviMC 中，或无法查询。未安装任何内容。",
     "load_failed": "链接请求的是 {{id}}。未安装任何内容。",
     "version_unavailable": "链接请求 {{name}} 的 {{version}} 版本，但该版本没有适用于 {{platform}} 的构建。未安装任何内容，请在下方选择其他版本。",
     "variant_unavailable": "链接请求 {{name}} 的 {{variant}} 变体，但该变体没有适用于 {{platform}} 的构建。未安装任何内容。",
     "no_installable_version": "{{name}} 没有可在 {{platform}} 上安装的版本。未安装任何内容。",
-    "no_instances": "链接请求安装模组，但还没有任何实例。请先创建实例，然后重新打开链接。"
+    "no_instances": "链接请求安装模组，但还没有任何实例。请先创建实例，然后重新打开链接。",
+    "server_needs_lip": "此链接请求在服务器上安装 {{name}}。服务器由 lip 安装，但未找到 lip：请从 {{url}} 安装后再次打开链接。未安装任何内容。"
+  },
+  "import": {
+    "file_filter": "可导入的文件",
+    "choose_files": "选择文件…",
+    "choose_folders": "选择文件夹…",
+    "more_options": "更多导入方式",
+    "drop_hint": "拖入地图、资源包、附加包、模组（.mcworld .mcpack .mcaddon .mcmod .mcmodpack .zip .toml .dll）或文件夹以导入",
+    "overwrite_body": "已安装同名或同 UUID 的内容，是否覆盖？",
+    "dll": {
+      "title": "填写 DLL 模组清单",
+      "description": ".dll 需要 manifest.json 才能作为模组加载。请填写以下字段，右侧会预览将写入的文件。",
+      "name": "名称",
+      "version": "版本",
+      "type": "类型",
+      "author": "作者",
+      "author_placeholder": "可选",
+      "entry": "入口（.dll 文件）",
+      "preview": "manifest.json 预览",
+      "name_required": "请输入名称",
+      "name_invalid": "名称不能包含 / \\ : < > \" | ? *，也不能是 . 或 ..",
+      "version_invalid": "请使用 1.0.0 这样的版本号",
+      "type_preload_native": "由启动器在游戏启动前加载",
+      "type_native": "由 LeviLamina 加载"
+    }
+  },
+  "packagespage": {
+    "kind": {
+      "mods": "模组",
+      "resource": "资源包",
+      "behavior": "行为包",
+      "skin": "皮肤包",
+      "world": "世界"
+    },
+    "count": {
+      "mods": "模组 {{count}}",
+      "resource": "资源包 {{count}}",
+      "behavior": "行为包 {{count}}",
+      "skin": "皮肤包 {{count}}",
+      "world": "世界 {{count}}"
+    },
+    "dependency": "依赖",
+    "file_label": "文件 {{id}}",
+    "uninstall_title": "卸载包",
+    "uninstall_package": "卸载包",
+    "uninstall_body": "确定卸载包 {{name}}？它安装的模组和资源包会一并移除。",
+    "uninstall_world_note": "它安装的世界会保留；如不再需要，可在世界列表中删除。",
+    "uninstall_success": "已卸载 {{name}}",
+    "expand": "展开",
+    "collapse": "收起",
+    "empty": "此实例没有通过包管理安装的内容。"
+  },
+  "resource": {
+    "details_title": "资源详情",
+    "details_aria_label": "资源详情",
+    "readme": "README",
+    "size": "大小",
+    "modified": "修改时间",
+    "installed_in": "已安装到 {{instance}}",
+    "manage_packages": "管理包",
+    "members": "安装的内容",
+    "local_info": "本地信息",
+    "own_name": "自身名称",
+    "min_engine_version": "最低引擎版本",
+    "entry": "入口",
+    "mod_type": "类型",
+    "path": "位置",
+    "not_found": "该资源已不在安装列表中",
+    "package_items": "包内 {{count}} 项",
+    "source": {
+      "catalog": "LeviMC",
+      "curseforge": "CurseForge",
+      "lip-local": "本地包",
+      "unmanaged": "手动导入"
+    },
+    "kind": {
+      "mod": "模组",
+      "behavior": "行为包",
+      "resource": "资源包",
+      "skin": "皮肤包",
+      "world": "世界",
+      "mixed": "附加包"
+    },
+    "delete_managed": "它由包 {{name}} 安装，请改为卸载该包",
+    "delete_dependency": "{{name}} 是其他包的依赖，请卸载依赖它的包"
+  },
+  "modpack": {
+    "export": {
+      "section_title": "分享为整合包",
+      "section_body": "把这个实例导出为整合包，好友一键即可导入。不会包含游戏文件；从外部安装的模组以精确版本引用。",
+      "button": "导出整合包",
+      "title": "导出整合包",
+      "description": "选择要分享的内容。从外部安装的包以精确版本引用，导入时再下载；只有别处没有的内容才会打包进文件。",
+      "confirm": "导出…",
+      "save_title": "保存整合包",
+      "file_filter": "整合包 (.mcmodpack)",
+      "done": "整合包已保存到 {{path}}",
+      "failed": "导出失败（{{code}}）",
+      "name": "名称",
+      "version": "版本",
+      "id": "包 ID",
+      "description_label": "描述",
+      "id_invalid": "请使用模块路径，例如 modpack.local/my-pack",
+      "version_invalid": "请使用 1.0.0 这样的版本号",
+      "name_required": "请输入名称",
+      "kind_modpack": "适用于 Minecraft {{game}} 并带有 LeviLamina {{leviLamina}} 的整合包：导入时会以它们创建一个新实例。",
+      "kind_modpack_no_loader": "适用于 Minecraft {{game}}、不含 LeviLamina 的整合包：导入时会创建一个该游戏版本的新实例。",
+      "game_differs": "本实例运行的是 Minecraft {{game}}，但导入时该版本的 LeviLamina 会安装 Minecraft {{setup}}。",
+      "player": "世界所属玩家",
+      "contents": "内容",
+      "size": "打包大小：{{size}}",
+      "empty": "暂时没有可分享的内容。",
+      "required": "必需",
+      "progress": "正在打包 {{done}} / {{total}}",
+      "group": {
+        "dependency": "依赖",
+        "config": "模组配置",
+        "mod": "模组",
+        "localPackage": "本地包",
+        "world": "世界",
+        "addon": "附加包",
+        "behaviorPack": "行为包",
+        "resourcePack": "资源包",
+        "skinPack": "皮肤包"
+      },
+      "group_hint": {
+        "dependency": "导入时按此处安装的精确版本下载。",
+        "config": "你的设置，会覆盖模组的默认配置。",
+        "mod": "以 .mcmod 打包进文件。",
+        "localPackage": "打包进文件，因为它们来自本地文件。",
+        "world": "以 .mcworld 打包进文件。",
+        "addon": "以 .mcaddon 打包进文件。",
+        "behaviorPack": "以 .mcpack 打包进文件。",
+        "resourcePack": "以 .mcpack 打包进文件。",
+        "skinPack": "以 .mcpack 打包进文件。"
+      }
+    },
+    "import": {
+      "title": "导入整合包",
+      "description": "该整合包会以它所针对的游戏（以及它需要的 LeviLamina）创建一个新实例，然后安装其中的模组、配置和内容。",
+      "install_here": "装入当前实例",
+      "create": "创建实例",
+      "download_and_create": "下载游戏并创建",
+      "target": "Minecraft {{game}} + LeviLamina {{leviLamina}}",
+      "target_game": "Minecraft {{game}}",
+      "target_no_loader": "Minecraft {{game}}（不含 LeviLamina）",
+      "installer_ready": "游戏安装包已下载，将直接复用。",
+      "installer_download": "将先下载游戏安装包，下载完成后会提示你创建实例。",
+      "installer_missing": "没有可下载的该游戏版本安装包。",
+      "download_started": "正在下载 Minecraft {{version}}，完成后会提示你创建实例。",
+      "failed": "无法导入此整合包（{{code}}）"
+    }
+  },
+  "packages": {
+    "hooks_confirm": {
+      "title": "运行这些包的命令吗？",
+      "body": "这些包在安装或卸载时会在这台电脑上运行命令。请只在信任这些包时运行。",
+      "run": "运行命令",
+      "skip": "跳过命令",
+      "uninstall": "卸载",
+      "hint": "跳过时包仍会安装，但不运行其命令。命令有变化时会再次询问。可在 设置 → 包 中关闭钩子命令。"
+    }
+  },
+  "playerOptions": {
+    "section_title": "游戏选项",
+    "section_body": "编辑玩家的 options.txt：画面、操作等游戏按玩家保存的设置。",
+    "open": "编辑选项",
+    "title": "游戏选项（options.txt）",
+    "description": "保存时写入；请先关闭游戏，否则游戏退出时会覆盖这些值。",
+    "player": "玩家",
+    "search": "搜索键或值",
+    "empty": "没有选项。用该玩家启动过游戏后才会出现。",
+    "key": "键",
+    "value": "值",
+    "add": "添加选项",
+    "remove": "移除",
+    "save": "保存",
+    "save_count": "保存 {{count}} 项更改",
+    "saved": "已保存 {{count}} 项选项",
+    "failed": "无法更新选项（{{code}}）",
+    "backup_hint": "每次保存前的文件会以 options.txt.backup 保存在同一目录。"
   }
 }

@@ -9,12 +9,13 @@ import (
 
 // Searching and filtering the catalogue as levimc.org/mods does (the shared
 // contract's A3, ported from mods/src/lib/catalog-query.ts and mirrored by
-// frontend/src/utils/pkgCatalog.ts). The launcher forces the side and the
+// frontend/src/utils/modCatalog.ts). The launcher forces the side and the
 // platform (TargetSide, TargetPlatform), so it has no Side or Platform
 // filter; its one extra is the LeviLamina version.
 //
 // | Filter       | Matches                                                    |
 // |--------------|------------------------------------------------------------|
+// | Category     | any of them (OR), on Package.Kinds (CategoriesOf)          |
 // | Game version | any of them (OR), on GameVersions                          |
 // | Tags         | every one (AND), none of the excluded; featured groups whole |
 // | License      | any family or SPDX id (OR)                                 |
@@ -41,23 +42,86 @@ func Hidden(p *Package) bool {
 const (
 	// SortRelevance is the search score with a search, else the index's order.
 	SortRelevance = "relevance"
-	// SortPopularity orders the most popular first (Package.Popularity),
-	// then the most stars, then the last updated.
+	// SortPopularity orders the most popular first (Package.Percentile,
+	// lowest first), then the last updated.
 	SortPopularity = "popularity"
-	// SortStars orders the most stars first; kept for scripts, the site no
-	// longer offers it.
-	SortStars   = "stars"
+	// SortStars is an old name of SortPopularity, kept for scripts.
+	SortStars = "stars"
+	// SortUpdated orders the last updated first, then the most popular.
 	SortUpdated = "updated"
-	// SortNewest orders by repository creation, newest first.
+	// SortNewest orders by the index's created date (the first release),
+	// newest first, then the most popular.
 	SortNewest = "newest"
 )
 
 // Sorts lists the sort keys the site offers.
 var Sorts = []string{SortRelevance, SortPopularity, SortUpdated, SortNewest}
 
-// IsSort reports whether key is a sort key: one of Sorts, or SortStars.
+// IsSort reports whether key is a sort key: one of Sorts, or SortStars
+// (which sorts as SortPopularity).
 func IsSort(key string) bool {
 	return key == SortStars || contains(Sorts, key)
+}
+
+// Categories of a package: a modpack when its latest version is one, and
+// then nothing else; else any of a mod, an add-on (behavior or resource
+// packs) and a world.
+const (
+	CategoryMod     = "mod"
+	CategoryModpack = "modpack"
+	CategoryAddon   = "addon"
+	CategoryWorld   = "world"
+)
+
+// Categories lists the categories in the order the Category filter does.
+var Categories = []string{CategoryMod, CategoryModpack, CategoryAddon, CategoryWorld}
+
+// CategoriesOf are a package's categories (Package.Kinds); a package built
+// without them is a modpack or a mod by Package.Modpack.
+func CategoriesOf(p *Package) []string {
+	if len(p.Kinds) > 0 {
+		return p.Kinds
+	}
+	if p.Modpack {
+		return []string{CategoryModpack}
+	}
+	return []string{CategoryMod}
+}
+
+// CategoryOf is a package's first category (CategoriesOf).
+func CategoryOf(p *Package) string {
+	return CategoriesOf(p)[0]
+}
+
+// inCategories reports whether p is in any of categories.
+func inCategories(p *Package, categories []string) bool {
+	for _, c := range CategoriesOf(p) {
+		if contains(categories, c) {
+			return true
+		}
+	}
+	return false
+}
+
+// CategoryValues reads category filter values as the site's category=
+// does: known ones in any case, each once, in Categories' order. Values
+// that are neither come back as unknown.
+func CategoryValues(values []string) (known, unknown []string) {
+	seen := map[string]bool{}
+	for _, v := range values {
+		l := strings.ToLower(strings.TrimSpace(v))
+		if contains(Categories, l) {
+			seen[l] = true
+		} else {
+			unknown = append(unknown, v)
+		}
+	}
+	for _, c := range Categories {
+		if seen[c] {
+			known = append(known, c)
+		}
+	}
+	return known, unknown
 }
 
 // Facet is the values a filter includes, and the values it excludes.
@@ -101,6 +165,9 @@ func TagFacet(values []string) Facet {
 type Query struct {
 	// Text is the search (SearchCatalog): every word must match.
 	Text string
+	// Category keeps packages of any of these categories (Categories);
+	// none keeps every package.
+	Category []string
 	// GameVersions keep packages that run on any of them (catalogue game
 	// versions such as "1.21.50").
 	GameVersions []string
@@ -174,15 +241,16 @@ func factsOf(p *Package) facts {
 }
 
 type filters struct {
-	gv      []string
-	tags    Facet
-	license []string
-	deps    []string
-	authors []string
+	category []string
+	gv       []string
+	tags     Facet
+	license  []string
+	deps     []string
+	authors  []string
 }
 
 func (q Query) filters() filters {
-	return filters{gv: q.GameVersions, tags: q.Tags, license: q.License, deps: q.Deps, authors: q.Authors}
+	return filters{category: q.Category, gv: q.GameVersions, tags: q.Tags, license: q.License, deps: q.Deps, authors: q.Authors}
 }
 
 func anyOf(values []string, pred func(string) bool) bool {
@@ -195,6 +263,9 @@ func anyOf(values []string, pred func(string) bool) bool {
 }
 
 func (f filters) match(p *Package, x facts) bool {
+	if len(f.category) > 0 && !inCategories(p, f.category) {
+		return false
+	}
 	if len(f.gv) > 0 && !anyOf(f.gv, func(v string) bool { return contains(p.GameVersions, v) }) {
 		return false
 	}
@@ -241,38 +312,27 @@ func updatedTime(s string) int64 {
 }
 
 // sortPackages orders the results: relevance is the search score (with a
-// search) then the index order; stars, updated and newest put the most or
-// latest first. Ties go by identifier.
+// search) then the index order; popularity is the percentile (lowest
+// first) then the last updated; updated and newest put the latest first,
+// then the most popular. Ties go by lower-case identifier.
 func sortPackages(list []*Package, key string, scores map[string]int) {
 	cmp := func(a, b *Package) int {
-		byStars := func() int {
-			switch {
-			case a.Stars != b.Stars:
-				if b.Stars > a.Stars {
-					return 1
-				}
-				return -1
-			}
-			return sign64(updatedTime(b.Updated) - updatedTime(a.Updated))
-		}
 		var d int
 		switch key {
-		case SortPopularity:
-			d = signF(b.Popularity - a.Popularity)
+		case SortPopularity, SortStars:
+			d = signF(a.Percentile - b.Percentile)
 			if d == 0 {
-				d = byStars()
+				d = sign64(updatedTime(b.Updated) - updatedTime(a.Updated))
 			}
-		case SortStars:
-			d = byStars()
 		case SortUpdated:
 			d = sign64(updatedTime(b.Updated) - updatedTime(a.Updated))
 			if d == 0 {
-				d = signF(b.Popularity - a.Popularity)
+				d = signF(a.Percentile - b.Percentile)
 			}
 		case SortNewest:
 			d = sign64(updatedTime(b.Created) - updatedTime(a.Created))
 			if d == 0 {
-				d = signF(b.Popularity - a.Popularity)
+				d = signF(a.Percentile - b.Percentile)
 			}
 		default:
 			if scores != nil {
@@ -328,6 +388,8 @@ func Search(pkgs []*Package, q Query) []*Package {
 
 // FacetOptions are the values every filter offers, from the whole catalogue.
 type FacetOptions struct {
+	// Category: always every one of Categories, in that order.
+	Category []string
 	// GameVersions, newest first.
 	GameVersions []string
 	// Tags: the featured tags some package has, in their table's order,
@@ -370,7 +432,7 @@ func byFrequency(values []string) []string {
 
 // Options lists the values every filter offers for pkgs.
 func Options(pkgs []*Package) FacetOptions {
-	var o FacetOptions
+	o := FacetOptions{Category: append([]string{}, Categories...)}
 	var tags, deps, authors, licenses []string
 	for _, p := range pkgs {
 		for _, g := range p.GameVersions {
@@ -453,10 +515,11 @@ func LicenseValues(values []string, o FacetOptions) (known, unknown []string) {
 }
 
 // Counts are how many results each filter option would give: an OR
-// filter's option (game version, license, author) as if it were the
+// filter's option (category, game version, license, author) as if it were the
 // filter's only value; an AND filter's (tags, dependencies) as if added to
 // it (an excluded tag as if included instead).
 type Counts struct {
+	Category     map[string]int
 	GameVersions map[string]int
 	Tags         map[string]int
 	// License is keyed by family and by SPDX id.
@@ -517,7 +580,12 @@ func Run(pkgs []*Package, q Query) Result {
 		return out
 	}
 	o := Options(pkgs)
-	c := Counts{GameVersions: map[string]int{}, Tags: map[string]int{}, License: map[string]int{}, Deps: map[string]int{}, Authors: map[string]int{}}
+	c := Counts{Category: map[string]int{}, GameVersions: map[string]int{}, Tags: map[string]int{}, License: map[string]int{}, Deps: map[string]int{}, Authors: map[string]int{}}
+	for _, v := range o.Category {
+		g := f
+		g.category = []string{v}
+		c.Category[v] = count(g)
+	}
 	for _, v := range withExtra(o.GameVersions, f.gv) {
 		g := f
 		g.gv = []string{v}

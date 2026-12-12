@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +29,7 @@ type packageEngine interface {
 	Install(ctx context.Context, packages []string, dryRun, ignoreScripts, noDependencies bool) error
 	Update(ctx context.Context, packages []string, dryRun, ignoreScripts bool) error
 	Uninstall(ctx context.Context, packages []string, dryRun, ignoreScripts, noDependencies bool) error
-	List(ctx context.Context) (explicit, implicit []string, err error)
+	Packages(ctx context.Context) ([]engine.InstalledPackage, error)
 	CacheClean(ctx context.Context) error
 }
 
@@ -36,17 +37,39 @@ var _ packageEngine = (*engine.Engine)(nil)
 
 // BedrockLayoutFor is where the Bedrock content of packages of an
 // instance (an absolute workspace directory) goes: the instance's packs
-// and worlds. nil leaves the engine's server layout; mcservice sets it.
-var BedrockLayoutFor func(workDir string) *install.BedrockLayout
+// and worlds, the worlds of the player when not "" (WithPlayer). nil leaves
+// the engine's server layout; mcservice sets it.
+var BedrockLayoutFor func(workDir, player string) *install.BedrockLayout
+
+type playerKey struct{}
+
+// WithPlayer is a context whose package operations put the worlds of
+// "mcworld" assets into the worlds of the player (a folder under the Users
+// folder of the game data), instead of the player the layout picks.
+func WithPlayer(ctx context.Context, player string) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, playerKey{}, strings.TrimSpace(player))
+}
+
+// playerOf is the player of WithPlayer, or "".
+func playerOf(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	p, _ := ctx.Value(playerKey{}).(string)
+	return p
+}
 
 // newEngine builds the engine for an absolute workspace directory (empty
 // for directory-independent calls such as CacheClean); replaced in tests.
 // It turns on the engine's temporary compatibility layer for tooth.json
 // dependencies on "X#client" (internal/pkgcore/engine/compat_legacy_variants.go).
-var newEngine = func(workDir string, r report.Reporter) packageEngine {
+var newEngine = func(ctx context.Context, workDir string, r report.Reporter) packageEngine {
 	options := engine.Options{GithubProxy: EffectiveGithubProxy(), HTTPClient: engineHTTPClient, LegacyRoleVariants: true}
 	if BedrockLayoutFor != nil && workDir != "" {
-		options.BedrockLayout = BedrockLayoutFor(workDir)
+		options.BedrockLayout = BedrockLayoutFor(workDir, playerOf(ctx))
 	}
 	if GameVersionFor != nil && workDir != "" {
 		options.GameVersion = GameVersionFor(workDir)
@@ -54,6 +77,7 @@ var newEngine = func(workDir string, r report.Reporter) packageEngine {
 	if read := readCurseForge(); read != nil {
 		options.ReadCurseForge = read
 	}
+	options.ConfirmHooks = confirmHooksFor(ctx)
 	configureHostEngine(&options)
 	return engine.New(workDir, options, r)
 }
@@ -228,7 +252,7 @@ func callEngine(ctx context.Context, workDir string, r report.Reporter, usesCach
 			err = fmt.Errorf("package engine panic: %v", p)
 		}
 	}()
-	eng := newEngine(workDir, r)
+	eng := newEngine(ctx, workDir, r)
 	if c, ok := eng.(io.Closer); ok {
 		defer c.Close()
 	}
@@ -279,6 +303,17 @@ func runPackageTask(ctx context.Context, method string, workDir string, packages
 			} else {
 				log.Printf("pkg info: %s", message)
 			}
+		}
+		// Before an operation changes the instance, the content no package
+		// owns is recorded as the content packages it is (adoption).
+		if exclusive {
+			adoptLocked(dir, func(msg string) {
+				if tracker != nil {
+					tracker.Info(msg)
+				} else {
+					log.Printf("pkg info: %s", msg)
+				}
+			})
 		}
 		return callEngine(ctx, dir, reporter, exclusive, fn)
 	}()
@@ -331,7 +366,7 @@ func CacheClean(ctx context.Context) error {
 func InstallPackages(ctx context.Context, workDir string, packages []string) error {
 	pkgs := normalizePackages(packages)
 	return runPackageTask(ctx, "Install", workDir, pkgs, true, true, func(ctx context.Context, e packageEngine) error {
-		return e.Install(ctx, pkgs, false, false, false)
+		return e.Install(ctx, pkgs, false, skipHooks(ctx), false)
 	})
 }
 
@@ -339,7 +374,7 @@ func InstallPackages(ctx context.Context, workDir string, packages []string) err
 func UpdatePackages(ctx context.Context, workDir string, packages []string) error {
 	pkgs := normalizePackages(packages)
 	return runPackageTask(ctx, "Update", workDir, pkgs, true, true, func(ctx context.Context, e packageEngine) error {
-		return e.Update(ctx, pkgs, false, false)
+		return e.Update(ctx, pkgs, false, skipHooks(ctx))
 	})
 }
 
@@ -348,7 +383,7 @@ func UpdatePackages(ctx context.Context, workDir string, packages []string) erro
 func UninstallPackages(ctx context.Context, workDir string, packages []string, noDependencies bool) error {
 	pkgs := normalizePackages(packages)
 	return runPackageTask(ctx, "Uninstall", workDir, pkgs, true, true, func(ctx context.Context, e packageEngine) error {
-		return e.Uninstall(ctx, pkgs, false, false, noDependencies)
+		return e.Uninstall(ctx, pkgs, false, skipHooks(ctx), noDependencies)
 	})
 }
 
@@ -365,6 +400,30 @@ type PackageInstallState struct {
 	Installed         bool
 	ExplicitInstalled bool
 	InstalledVersion  string
+	// Folders are the mod folders the workspace records as the package's
+	// files ("mods/<folder>/..."), sorted case-insensitively; nil when it
+	// records none.
+	Folders []string
+	// Name is the name the package file gives the package; "" for none.
+	Name string
+	// Logo, Description and Tags are the info.logo, info.description and
+	// info.tags of the package file; empty for none.
+	Logo        string
+	Description string
+	Tags        []string
+	// Content is the Bedrock content the package installed: the folders of
+	// its packs and the worlds of its "mcworld" assets, as absolute paths;
+	// nil when it installed none (or the layout of the workspace is
+	// unknown).
+	Content []ContentDir
+}
+
+// ContentDir is a folder of Bedrock content of a package.
+type ContentDir struct {
+	// Kind is "behavior", "resource" or "skin" for a pack, "world" for a
+	// world.
+	Kind string
+	Path string
 }
 
 // PackageSpec is a package argument "<id>[#<variant>][@<version>]" or an
@@ -421,50 +480,158 @@ func PackageKey(id string) string {
 	return ref.Fold(strings.TrimSpace(id))
 }
 
-// buildPackageInstallStateIndex indexes List output by package id
+// buildPackageInstallStateIndex indexes installed packages by package id
 // (PackageKey). When several variants of one id are installed, the
 // explicitly installed one is kept, otherwise the first.
-func buildPackageInstallStateIndex(explicit, implicit []string) map[string]PackageInstallState {
+func buildPackageInstallStateIndex(packages []engine.InstalledPackage) map[string]PackageInstallState {
+	return buildPackageInstallStateIndexIn("", nil, packages)
+}
+
+// buildPackageInstallStateIndexIn is buildPackageInstallStateIndex with the
+// Bedrock content of the packages of the workspace workDir with layout.
+func buildPackageInstallStateIndexIn(workDir string, layout *install.BedrockLayout,
+	packages []engine.InstalledPackage) map[string]PackageInstallState {
 	states := make(map[string]PackageInstallState)
-	merge := func(specs []string, isExplicit bool) {
-		for _, raw := range specs {
-			spec, ok := ParsePackageSpec(raw)
-			if !ok {
+	// Every variant of a package id keeps its folders: the retained state
+	// stands for all of them.
+	filesByKey := make(map[string][]string)
+	worldsByKey := make(map[string][]string)
+	merge := func(explicit bool) {
+		for _, p := range packages {
+			if p.Explicit != explicit {
 				continue
 			}
-			key := PackageKey(spec.ID)
+			key := PackageKey(p.ID)
+			filesByKey[key] = append(filesByKey[key], p.Files...)
+			worldsByKey[key] = append(worldsByKey[key], p.Worlds...)
 			if _, exists := states[key]; exists {
-				// Explicit entries are merged first, so the first one wins.
+				// Explicit packages are merged first, so the first one wins.
 				continue
 			}
 			states[key] = PackageInstallState{
-				Identity:          spec.Identity(),
-				ID:                spec.ID,
-				Variant:           spec.Variant,
+				Identity:          p.Identity,
+				ID:                p.ID,
+				Variant:           p.Variant,
 				Installed:         true,
-				ExplicitInstalled: isExplicit,
-				InstalledVersion:  spec.Version,
+				ExplicitInstalled: p.Explicit,
+				InstalledVersion:  p.Version,
+				Name:              p.Name,
+				Logo:              p.Logo,
+				Description:       p.Description,
+				Tags:              append([]string(nil), p.Tags...),
 			}
 		}
 	}
-	merge(explicit, true)
-	merge(implicit, false)
+	merge(true)
+	merge(false)
+	for key, state := range states {
+		state.Folders = modFolders(filesByKey[key])
+		if workDir != "" && layout != nil {
+			state.Content = contentDirs(workDir, layout, filesByKey[key], worldsByKey[key])
+		}
+		states[key] = state
+	}
 	return states
 }
 
+// modFolders returns the folders of the "mods/<folder>/<file>" paths in
+// files, without duplicates and sorted case-insensitively. Only files at the
+// top of a mod folder count: a package with files deeper in another mod's
+// folder only (a shader pack in mods/arke/shaderpacks/<pack>/) adds to that
+// mod rather than being it.
+func modFolders(files []string) []string {
+	seen := make(map[string]bool)
+	var out []string
+	for _, file := range files {
+		folder, ok := modFolderOf(file)
+		if !ok || strings.Count(strings.Trim(strings.ReplaceAll(file, `\`, "/"), "/ "), "/") != 2 {
+			continue
+		}
+		key := strings.ToLower(folder)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, folder)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return strings.ToLower(out[i]) < strings.ToLower(out[j])
+	})
+	return out
+}
+
+// contentDirs are the folders of the packs among files (workspace-relative
+// paths "<pack folder of layout>/<pack>/...") and the worlds, as absolute
+// paths under workDir, without duplicates and in order.
+func contentDirs(workDir string, layout *install.BedrockLayout, files, worlds []string) []ContentDir {
+	roots := []struct{ kind, dir string }{
+		{"behavior", layout.BehaviorPacks}, {"resource", layout.ResourcePacks}, {"skin", layout.SkinPacks},
+	}
+	seen := make(map[string]bool)
+	var out []ContentDir
+	add := func(kind, rel string) {
+		key := kind + "\x00" + strings.ToLower(rel)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		p := filepath.FromSlash(rel)
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(workDir, p) // a layout outside the instance records absolute paths
+		}
+		out = append(out, ContentDir{Kind: kind, Path: filepath.Clean(p)})
+	}
+	for _, file := range files {
+		f := strings.ReplaceAll(strings.TrimSpace(file), `\`, "/")
+		for _, root := range roots {
+			prefix := strings.TrimSuffix(root.dir, "/") + "/"
+			if root.dir == "" || len(f) <= len(prefix) || !strings.EqualFold(f[:len(prefix)], prefix) {
+				continue
+			}
+			if pack, _, ok := strings.Cut(f[len(prefix):], "/"); ok && pack != "" {
+				add(root.kind, f[:len(prefix)]+pack)
+			}
+		}
+	}
+	for _, world := range worlds {
+		if w := strings.TrimSuffix(strings.ReplaceAll(strings.TrimSpace(world), `\`, "/"), "/"); w != "" {
+			add("world", w)
+		}
+	}
+	return out
+}
+
+// modFolderOf returns <folder> of a workspace path "mods/<folder>/...".
+func modFolderOf(file string) (string, bool) {
+	f := strings.ReplaceAll(strings.TrimSpace(file), `\`, "/")
+	parts := strings.Split(f, "/")
+	if len(parts) < 3 || !strings.EqualFold(parts[0], "mods") || parts[1] == "" {
+		return "", false
+	}
+	return parts[1], true
+}
+
 // ListPackageStates returns the installed packages of workDir keyed by
-// package id (PackageKey).
+// package id (PackageKey), with the mod folders their files record; the
+// first call for an instance adopts its content first (AdoptContentOnce).
 func ListPackageStates(ctx context.Context, workDir string) (map[string]PackageInstallState, error) {
-	var explicit, implicit []string
+	// The first time the launcher opens the instance, the content no package
+	// owns is recorded as the content packages it is.
+	AdoptContentOnce(ctx, workDir)
+	var packages []engine.InstalledPackage
 	err := runPackageTask(ctx, "List", workDir, nil, false, false, func(ctx context.Context, e packageEngine) error {
 		var err error
-		explicit, implicit, err = e.List(ctx)
+		packages, err = e.Packages(ctx)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return buildPackageInstallStateIndex(explicit, implicit), nil
+	var layout *install.BedrockLayout
+	if BedrockLayoutFor != nil {
+		layout = BedrockLayoutFor(workDir, "")
+	}
+	return buildPackageInstallStateIndexIn(workDir, layout, packages), nil
 }
 
 // GetPackageInstallState returns the state of the package with the id of

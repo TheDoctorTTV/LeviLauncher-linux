@@ -3,6 +3,7 @@ package modindex
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -26,6 +27,10 @@ func TestParsePackage(t *testing.T) {
 	if p.Stars != 30 || p.AvatarURL != "https://example.com/icon.png" || p.License != "GPL-3.0" || p.LicenseFamily != LicenseCopyleft {
 		t.Fatalf("info = %+v", p)
 	}
+	// A detail read without the index has no counts and ranks last.
+	if p.Downloads != 0 || p.Heat != 0 || p.Percentile != 1 {
+		t.Fatalf("stats = %v %v %v", p.Downloads, p.Heat, p.Percentile)
+	}
 	if !p.Files[0].Prerelease || p.Files[1].Prerelease {
 		t.Fatalf("pre-releases = %+v", p.Files)
 	}
@@ -33,7 +38,8 @@ func TestParsePackage(t *testing.T) {
 		t.Fatalf("deps = %v", p.Deps)
 	}
 	v, ok := p.DefaultVariant()
-	if !ok || v.PackageIdentifier != "github.com/MarmieQi/LHolo#client" {
+	// (a tooth.json's "client", folded into "")
+	if !ok || v.PackageIdentifier != "github.com/MarmieQi/LHolo#" {
 		t.Fatalf("default variant = %+v", v)
 	}
 	if _, ok := ParsePackage(detail(t, fixtureServerOnly)); ok {
@@ -53,7 +59,7 @@ func TestParsePackage(t *testing.T) {
 	for _, v := range lse.Variants {
 		keys = append(keys, v.Key)
 	}
-	if !reflect.DeepEqual(keys, []string{"client", "client_lua", "client_quickjs"}) {
+	if !reflect.DeepEqual(keys, []string{"", "lua", "quickjs"}) {
 		t.Fatalf("variant order = %v (only variants with a client entry)", keys)
 	}
 	if len(lse.Files) != 1 || len(lse.Files[0].LLRanges) != 0 || len(lse.Files[0].OtherDependencies) != 2 {
@@ -89,7 +95,7 @@ func TestVariantChoice(t *testing.T) {
 		t.Fatal("no variant for android")
 	}
 	d := detail(t, fixtureHolo)
-	if v, ok := ChooseVariant(d, "26.60.0", SideClient, "win-x64"); !ok || v != "client" {
+	if v, ok := ChooseVariant(d, "26.60.0", SideClient, "win-x64"); !ok || v != "" {
 		t.Fatalf("choose = %q %v", v, ok)
 	}
 	if _, ok := ChooseVariant(d, "", SideServer, "win-x64"); ok {
@@ -101,11 +107,11 @@ func TestVariantChoice(t *testing.T) {
 // latest.variant is the server's choice) and for the launcher.
 func TestSharedDetails(t *testing.T) {
 	arke := sharedDetail(t, "github.com/LiteLDev/Arke")
-	if v, ok := ChooseVariant(arke, "", SideClient, "win-x64"); !ok || v != "client" {
+	if v, ok := ChooseVariant(arke, "", SideClient, "win-x64"); !ok || v != "" {
 		t.Fatalf("Arke client = %q %v", v, ok)
 	}
 	p, ok := ParsePackage(arke)
-	if !ok || p.PreferredVariant != "client" || p.Owner != "LiteLDev" || p.LicenseFamily != LicenseNone || p.License != "" {
+	if !ok || p.PreferredVariant != "" || p.Owner != "LiteLDev" || p.LicenseFamily != LicenseNone || p.License != "" {
 		t.Fatalf("Arke = %+v %v", p, ok)
 	}
 	if !reflect.DeepEqual(p.Deps, map[string]string{"github.com/LiteLDev/LeviLamina": "26.60.*"}) {
@@ -120,14 +126,14 @@ func TestSharedDetails(t *testing.T) {
 		t.Fatalf("LSE server = %q, the site's latest.variant is \"\"", v)
 	}
 	if got := QualifyingVariants(lse.Versions[0].Variants, SideClient, "win-x64"); !reflect.DeepEqual(got,
-		[]string{"client", "client_lua", "client_nodejs", "client_python", "client_quickjs"}) {
+		[]string{"", "lua", "nodejs", "python", "quickjs"}) {
 		t.Fatalf("LSE client variants = %q", got)
 	}
 	if got := selfVariantAliases(lse, lse.ID); !reflect.DeepEqual(got, []string{"client_lua", "client_quickjs", "lua", "quickjs"}) {
 		t.Fatalf("LSE aliases = %q", got)
 	}
 	lp, ok := ParsePackage(lse)
-	if !ok || lp.PreferredVariant != "client" || lp.Versions[0] != "0.23.1" || !reflect.DeepEqual(lp.LLRanges[:1], []string{"26.60.*"}) {
+	if !ok || lp.PreferredVariant != "" || lp.Versions[0] != "0.23.1" || !reflect.DeepEqual(lp.LLRanges[:1], []string{"26.60.*"}) {
 		t.Fatalf("LSE = %+v %v", lp, ok)
 	}
 	if _, self := lp.Deps["github.com/LiteLDev/LegacyScriptEngine"]; self {
@@ -139,7 +145,7 @@ func TestSharedDetails(t *testing.T) {
 
 	// PLand's latest versions run on the server only, but its versions up to
 	// 0.10.0 have client entries: some version is enough, as in
-	// frontend/scripts/pkgCatalog.test.mjs.
+	// frontend/scripts/modCatalog.test.mjs.
 	pland := sharedDetail(t, "github.com/IceBlcokMC/PLand")
 	if pp, ok := ParsePackage(pland); !ok || pp.Versions[0] != "0.10.0" {
 		t.Fatalf("PLand = %+v %v, want its client versions up to 0.10.0", pp, ok)
@@ -225,10 +231,95 @@ func TestLookupKeyAndReference(t *testing.T) {
 	if !IsLeviLamina("github.com/LiteLDev/LeviLamina#client") || !IsLeviLamina("liteldev/levilamina") || IsLeviLamina("LiteLDev/LegacyMoney") {
 		t.Error("IsLeviLamina")
 	}
-	if u := DetailURL(DefaultBaseURL, "github.com/a b/c#client"); u != "https://levimc.org/api/v4/mods/github.com/a%20b/c/index.json" {
+	if u := DetailURL(DefaultBaseURL, "github.com/a b/c#client"); u != "https://levimc.org/api/v5/mods/github.com/a%20b/c/index.json" {
 		t.Errorf("DetailURL = %q", u)
 	}
 	if u := OwnerURL("LiteLDev"); u != "https://github.com/LiteLDev" {
 		t.Errorf("OwnerURL = %q", u)
+	}
+}
+
+func TestModpackVirtualDependency(t *testing.T) {
+	var d Detail
+	err := json.Unmarshal([]byte(`{"id":"github.com/a/pack","name":"pack","versions":[
+		{"version":"2.0.0","variants":{"":[{"side":"client","platform":"win-x64",
+			"deps":{"@modpack":"*","github.com/LiteLDev/LeviLamina":"1.2.*","github.com/a/b":"^1.0.0"}}]}},
+		{"version":"1.0.0","variants":{"":[{"side":"client","platform":"win-x64",
+			"deps":{"github.com/LiteLDev/LeviLamina":"1.1.*"}}]}}]}`), &d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := d.CatalogDeps["@modpack"]; ok {
+		t.Fatalf("catalog deps = %v: a virtual dependency names no package", d.CatalogDeps)
+	}
+	p, ok := ParsePackage(&d)
+	if !ok || len(p.Files) != 2 {
+		t.Fatalf("package = %+v %v", p, ok)
+	}
+	if !p.Files[0].Modpack || p.Files[1].Modpack {
+		t.Fatalf("modpack = %v %v", p.Files[0].Modpack, p.Files[1].Modpack)
+	}
+	if _, ok := p.Files[0].Dependencies["@modpack"]; ok {
+		t.Fatalf("dependencies = %v", p.Files[0].Dependencies)
+	}
+	if !reflect.DeepEqual(p.Files[0].OtherDependencies, map[string]string{"github.com/a/b": "^1.0.0"}) {
+		t.Fatalf("other dependencies = %v", p.Files[0].OtherDependencies)
+	}
+}
+
+func TestClientGameDependency(t *testing.T) {
+	var d Detail
+	err := json.Unmarshal([]byte(`{"id":"github.com/a/pack","name":"pack","versions":[
+		{"version":"2.0.0","variants":{"":[{"side":"client","platform":"win-x64",
+			"deps":{"@modpack":"*","GitHub.com/LiteLDev/Minecraft":"1.21.130","github.com/a/b":"^1.0.0"}}]}},
+		{"version":"1.0.0","variants":{"":[{"side":"client","platform":"win-x64",
+			"deps":{"@modpack":"*","github.com/LiteLDev/minecraft":">=1.21.120 <1.21.130","github.com/LiteLDev/LeviLamina":"1.6.*"}}]}}]}`), &d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok := ParsePackage(&d)
+	if !ok || len(p.Files) != 2 {
+		t.Fatalf("package = %+v %v", p, ok)
+	}
+	if !reflect.DeepEqual(p.Files[0].GameRanges, []string{"1.21.130"}) || len(p.Files[0].LLRanges) != 0 {
+		t.Fatalf("2.0.0: game ranges %v, LeviLamina ranges %v", p.Files[0].GameRanges, p.Files[0].LLRanges)
+	}
+	if !reflect.DeepEqual(p.Files[0].OtherDependencies, map[string]string{"github.com/a/b": "^1.0.0"}) {
+		t.Fatalf("other dependencies = %v: the client game is no package to install", p.Files[0].OtherDependencies)
+	}
+	if !reflect.DeepEqual(p.Files[1].GameRanges, []string{">=1.21.120 <1.21.130"}) ||
+		!reflect.DeepEqual(p.Files[1].LLRanges, []string{"1.6.*"}) || len(p.Files[1].OtherDependencies) != 0 {
+		t.Fatalf("1.0.0 = %+v", p.Files[1])
+	}
+}
+
+func TestModpackGameDependency(t *testing.T) {
+	// A package for both sides: only the client entry is read, and its game
+	// dependency names no package of the catalogue.
+	var d Detail
+	err := json.Unmarshal([]byte(`{"id":"github.com/a/pack","name":"pack","versions":[
+		{"version":"2.0.0","variants":{"":[
+			{"side":"server","platform":"win-x64",
+				"deps":{"github.com/LiteLDev/bds":"1.21.130","github.com/LiteLDev/LeviLamina":"1.7.0"}},
+			{"side":"client","platform":"win-x64",
+				"deps":{"@modpack":"*","github.com/LiteLDev/minecraft":"1.21.130","github.com/LiteLDev/LeviLamina#client":"1.7.0"}}]}}]}`), &d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := d.Versions[0].Variants[""][1]
+	if client.Game != "1.21.130" || !client.Modpack || !reflect.DeepEqual(client.Deps, map[string]string{"github.com/LiteLDev/LeviLamina#client": "1.7.0"}) {
+		t.Fatalf("client entry %+v", client)
+	}
+	p, ok := ParsePackage(&d)
+	if !ok || len(p.Files) != 1 {
+		t.Fatalf("package = %+v %v", p, ok)
+	}
+	for k := range p.Files[0].Dependencies {
+		if strings.EqualFold(k, "github.com/LiteLDev/minecraft") || strings.EqualFold(k, "github.com/LiteLDev/bds") {
+			t.Fatalf("dependencies = %v", p.Files[0].Dependencies)
+		}
+	}
+	if !p.Files[0].Modpack || !reflect.DeepEqual(p.Files[0].LLRanges, []string{"1.7.0"}) {
+		t.Fatalf("file %+v", p.Files[0])
 	}
 }

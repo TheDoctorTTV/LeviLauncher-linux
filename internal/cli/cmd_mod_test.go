@@ -36,7 +36,7 @@ var modTestDetails = map[string]string{
 			"client":[{"side":"client","platform":"win-x64","deps":{"github.com/LiteLDev/LeviLamina#client":"26.51.*"}}]}}]}`,
 	"github.com/Some/Chat": `{"id":"github.com/Some/Chat","name":"BetterChat","owner":"Some","stars":5,
 		"side":["client"],"platform":["win-x64"],"versions":[
-		{"version":"2.0.0","variants":{"":[{"side":"client","platform":"win-x64","deps":{"github.com/Some/Lib":"^1.0.0"}}]}}]}`,
+		{"version":"2.0.0","variants":{"":[{"side":"client","platform":"win-x64","deps":{"@modpack":"*","github.com/Some/Lib":"^1.0.0"}}]}}]}`,
 }
 
 type fakeModWorld struct {
@@ -101,6 +101,11 @@ func newModWorld(t *testing.T) *fakeModWorld {
 			}
 			return nil, modindex.ErrPackageNotFound
 		},
+		indexStats: func(ctx context.Context) (map[string]modindex.IndexStats, error) {
+			return map[string]modindex.IndexStats{
+				"github.com/LiteLDev/LegacyMoney": {Downloads: 55912, Rank: modindex.Rank{Percentile: 0, Heat: 2600}},
+			}, nil
+		},
 		loaderDB: func() (map[string][]string, error) {
 			if w.dbErr != nil {
 				return nil, w.dbErr
@@ -162,11 +167,14 @@ func newModWorld(t *testing.T) *fakeModWorld {
 			}
 			return r
 		},
-		importZip: func(inst Instance, data []byte, overwrite bool) string {
-			return result(fmt.Sprintf("zip %s %s overwrite=%v", inst.Name, data, overwrite))
+		installContent: func(ctx context.Context, inst Instance, player, path string) string {
+			return result(fmt.Sprintf("content %s %s player=%s", inst.Name, filepath.Base(path), player))
 		},
 		importDll: func(inst Instance, file string, data []byte, name, typ, version string, overwrite bool) string {
 			return result(fmt.Sprintf("dll %s %s name=%s type=%s version=%s overwrite=%v", inst.Name, file, name, typ, version, overwrite))
+		},
+		importDllWith: func(inst Instance, file string, data []byte, m types.ModManifestJson, overwrite bool) string {
+			return result(fmt.Sprintf("dllwith %s %s name=%s type=%s version=%s author=%s overwrite=%v", inst.Name, file, m.Name, m.Type, m.Version, m.Author, overwrite))
 		},
 		openFolder: func(string) error { result("open"); return nil },
 	}
@@ -357,23 +365,16 @@ func TestModImport(t *testing.T) {
 	if code, _, errs = w.h.run("mod", "import", dll, "--name", " "); code != 0 || !strings.Contains(w.calls[len(w.calls)-1], "name=Tool ") {
 		t.Fatalf("--name empty = %d %q %v", code, errs, w.calls[n:])
 	}
-	if code, _, errs = w.h.run("mod", "import", file("a.mcpack", "")); code != ExitUsage || !strings.Contains(errs, "pack import") {
+	if code, _, errs = w.h.run("mod", "import", file("a.mcpack", "")); code != ExitUsage || !strings.Contains(errs, ProgramName+" import ") {
 		t.Fatalf("mcpack = %d %q", code, errs)
 	}
-	w.results["zip "] = "ERR_DUPLICATE_FOLDER"
-	if code, _, errs = w.h.run("mod", "import", pkg); code != ExitConflict || !strings.Contains(errs, "--overwrite") {
-		t.Fatalf("duplicate = %d %q", code, errs)
+	// A mod is installed as its content package, which replaces an earlier
+	// import of the same mod.
+	if code, out, errs = w.h.run("mod", "import", pkg); code != 0 || out != "installed Chat.mcmod\n" ||
+		w.calls[len(w.calls)-1] != "content Survival Chat.mcmod player=" {
+		t.Fatalf("mod = %d %q %q", code, out, errs)
 	}
-	if code, out, _ = w.h.run("mod", "import", pkg, "--skip-existing"); code != 0 || !strings.HasPrefix(out, "skipped") {
-		t.Fatalf("skip = %d %q", code, out)
-	}
-	w.results = map[string]string{"zip Survival PK overwrite=false": "ERR_DUPLICATE_FOLDER"}
-	w.h.console, w.h.stdin = true, "y\n"
-	if code, out, _ = w.h.run("mod", "import", pkg); code != 0 || out != "overwritten Chat.mcmod\n" {
-		t.Fatalf("prompted overwrite = %d %q", code, out)
-	}
-	w.h.console, w.h.stdin = false, ""
-	w.results = map[string]string{"zip ": "ERR_OPEN_ZIP"}
+	w.results = map[string]string{"content ": "ERR_OPEN_ZIP"}
 	code, _, errs = w.h.run("mod", "import", dll, pkg, filepath.Join(dir, "missing.zip"))
 	if code != ExitPartial || !strings.Contains(errs, "not a valid mod package") || !strings.Contains(errs, "2 of 3 failed") {
 		t.Fatalf("batch = %d %q", code, errs)
@@ -609,7 +610,7 @@ func TestModSearchAndShow(t *testing.T) {
 	}
 	for _, args := range [][]string{{"--sort", "name"}, {"--reverse"}, {"--license", "oss"}, {"--license", "WTFPL"},
 		// An SPDX id no mod of the catalogue has is not a filter.
-		{"--license", "none,GPL-3.0"}} {
+		{"--license", "none,GPL-3.0"}, {"--category", "plugin"}} {
 		if code, _, _ = w.h.run(append([]string{"mod", "search", "--any-version"}, args...)...); code != ExitUsage {
 			t.Fatalf("%v = %d", args, code)
 		}
@@ -627,6 +628,10 @@ func TestModSearchAndShow(t *testing.T) {
 		{[]string{"--license", "mit,NONE"}, "LiteLDev/LegacyMoney\nSome/Chat\n"},
 		{[]string{"--dep", "Some/Lib"}, "Some/Chat\n"},
 		{[]string{"--author", "liteldev", "--author", "nobody"}, "LiteLDev/LegacyMoney\n"},
+		// Some/Chat's latest version is a modpack (@modpack).
+		{[]string{"--category", "modpack"}, "Some/Chat\n"},
+		{[]string{"--category", "MOD"}, "LiteLDev/LegacyMoney\n"},
+		{[]string{"--category", "modpack,mod"}, "LiteLDev/LegacyMoney\nSome/Chat\n"},
 	} {
 		code, out, _ = w.h.run(append([]string{"mod", "search", "--any-version", "-q"}, tc.args...)...)
 		if code != 0 || out != tc.want {
@@ -638,12 +643,22 @@ func TestModSearchAndShow(t *testing.T) {
 	}
 	code, out, _ = w.h.run("mod", "search", "econ", "--json")
 	var found []modSearchItem
-	if code != 0 || json.Unmarshal([]byte(out), &found) != nil || len(found) != 1 || found[0].Latest != "0.9.2" {
+	if code != 0 || json.Unmarshal([]byte(out), &found) != nil || len(found) != 1 || found[0].Latest != "0.9.2" || found[0].Category != "mod" {
 		t.Fatalf("keyword = %d %q", code, out)
+	}
+	code, out, _ = w.h.run("mod", "search", "chat", "--any-version", "--json")
+	if code != 0 || json.Unmarshal([]byte(out), &found) != nil || len(found) != 1 || found[0].Category != "modpack" {
+		t.Fatalf("modpack = %d %q", code, out)
 	}
 	code, out, errs = w.h.run("mod", "show", "LiteLDev/LegacyMoney", "--versions", "-i", "Survival")
 	if code != 0 || !strings.Contains(out, "0.9.1") || !strings.Contains(out, "1.26.51.01") || !strings.Contains(out, "Installed in Survival") {
 		t.Fatalf("show = %d %q %q", code, out, errs)
+	}
+	// The index gives the downloads and the heat a detail alone lacks.
+	code, out, _ = w.h.run("mod", "show", "LiteLDev/LegacyMoney", "--json")
+	var shown modShowResult
+	if code != 0 || json.Unmarshal([]byte(out), &shown) != nil || shown.Downloads != 55912 || shown.Heat != 2600 {
+		t.Fatalf("show stats = %d %q", code, out)
 	}
 	code, out, _ = w.h.run("mod", "show", "LiteLDev/LegacyMoney", "--readme")
 	if code != 0 || out != "# fetched readme\n" {
@@ -700,15 +715,23 @@ func TestModImportLeviMCPackages(t *testing.T) {
 	if err := os.WriteFile(toml, []byte("format = 4"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	zipPath := filepath.Join(dir, "plugin.zip")
-	f, _ := os.Create(zipPath)
-	zw := zip.NewWriter(f)
-	wr, _ := zw.Create("lip.toml")
-	wr.Write([]byte("format = 4"))
-	zw.Close()
-	f.Close()
+	writePkg := func(name string) string {
+		p := filepath.Join(dir, name)
+		f, _ := os.Create(p)
+		zw := zip.NewWriter(f)
+		wr, _ := zw.Create("lip.toml")
+		wr.Write([]byte("format = 4"))
+		zw.Close()
+		f.Close()
+		return p
+	}
+	zipPath := writePkg("plugin.zip")
+	// A LeviMC package as .mcmod is installed as a package, not unpacked as
+	// a mod; a .mcmodpack is always one (installing it checks the modpack).
+	mcmodPath := writePkg("plugin.mcmod")
+	modpackPath := writePkg("pack.mcmodpack")
 
-	for _, path := range []string{toml, zipPath, dir} {
+	for _, path := range []string{toml, zipPath, mcmodPath, modpackPath, dir} {
 		code, out, errs := w.h.run("mod", "import", path)
 		if code != 0 || out != "installed "+filepath.Base(path)+"\n" {
 			t.Fatalf("%s = %d %q %q", path, code, out, errs)

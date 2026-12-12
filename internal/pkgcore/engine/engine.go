@@ -63,8 +63,31 @@ type Options struct {
 	// nil means they cannot be read.
 	ReadCurseForge CurseForgeReader
 	// GameVersion is the game version of the instance (e.g. "1.21.130.3"),
-	// which selects the files of CurseForge made for it; "" selects all.
+	// which selects the files of CurseForge made for it and satisfies or
+	// rejects the game dependency (pkgmodel.MinecraftID, the client game,
+	// never read from a repository) of a client entry; "" selects all files
+	// and satisfies every such dependency.
 	GameVersion string
+	// ConfirmHooks asks the user, once for all of them, whether to run the
+	// hook commands of the packages that need a confirmation (lip's
+	// protocol/lip-workspace.md, "Confirming hook commands"); false skips
+	// their hook commands and the operation goes on. nil answers yes, as lip
+	// does without a terminal. It is never called in a dry run or when the
+	// operation runs no hooks (ignoreScripts).
+	ConfirmHooks func(ctx context.Context, packages []HookConfirmation) (bool, error)
+}
+
+// HookConfirmation is a package whose hook commands need a confirmation:
+// installed with hook commands not confirmed before, or uninstalled with
+// uninstall hook commands not confirmed before.
+type HookConfirmation struct {
+	// Identity is the package id, then '#' and the variant when not "".
+	Identity string `json:"identity"`
+	Version  string `json:"version"`
+	// Uninstall is true for a package that the operation uninstalls.
+	Uninstall bool `json:"uninstall"`
+	// Commands are the hook commands that would run, as "<stage>: <command>".
+	Commands []string `json:"commands"`
 }
 
 // InstalledPackage is a package of the state file.
@@ -74,11 +97,25 @@ type InstalledPackage struct {
 	ID       string
 	Variant  string
 	Version  string
+	// Name is the name its package file gives it (info.name); "" for none.
+	Name string
+	// Logo, Description and Tags are the info.logo (an https URL),
+	// info.description and info.tags of its package file; empty for none.
+	Logo        string
+	Description string
+	Tags        []string
 	// Explicit is whether a request named it (as opposed to a dependency).
 	Explicit bool
 	// Ref is the source it was installed from: the source of the request or
 	// the key of the dependency it was resolved for.
 	Ref string
+	// Files are the workspace-relative paths the state file records as the
+	// package's, e.g. "mods/foo/foo.dll". Empty when it records none (a
+	// workspace derived from tooth_lock.json without files).
+	Files []string
+	// Worlds are the world directories its "mcworld" assets went to
+	// (workspace-relative); the package does not own them.
+	Worlds []string
 }
 
 // Engine is the package service for one workspace: install, update, uninstall
@@ -537,7 +574,8 @@ func (e *Engine) Update(ctx context.Context, packages []string, dryRun, ignoreSc
 			var matches bool
 			if byRecordedSource {
 				installed := installedPackage(ws.lock, c.Identity())
-				matches = installed != nil && installed.Ref == c.source.String() && isSamePackage(installed, c)
+				matches = installed != nil && (installed.Ref == c.source.String() || installed.Ref == c.recordRef) &&
+					isSamePackage(installed, c)
 			} else {
 				matches = c.source.Kind == ref.KindSpec && c.source.GitRef != nil
 			}
@@ -585,7 +623,7 @@ func (e *Engine) Packages(ctx context.Context) ([]InstalledPackage, error) {
 	}
 	if !exists {
 		// DetermineEnvironment(null, null): list takes no platform override.
-		env := environment{Side: e.side, Platform: CurrentPlatform()}
+		env := environment{Side: e.side, Platform: CurrentPlatform(), GameVersion: e.opts.GameVersion}
 		if lf, err = e.readToothLock(ctx, e.Dir, env, nil, false); err != nil {
 			return nil, err
 		}
@@ -597,12 +635,18 @@ func (e *Engine) Packages(ctx context.Context) ([]InstalledPackage, error) {
 	for i := range lf.Packages {
 		p := &lf.Packages[i]
 		out = append(out, InstalledPackage{
-			Identity: install.LockedIdentity(p),
-			ID:       stringMember(p.Manifest, "id"),
-			Variant:  p.Variant,
-			Version:  install.LockedVersion(p),
-			Explicit: p.Explicit,
-			Ref:      p.Ref,
+			Identity:    install.LockedIdentity(p),
+			ID:          stringMember(p.Manifest, "id"),
+			Variant:     p.Variant,
+			Version:     install.LockedVersion(p),
+			Name:        stringMember(objectMember(p.Manifest, "info"), "name"),
+			Logo:        stringMember(objectMember(p.Manifest, "info"), "logo"),
+			Description: stringMember(objectMember(p.Manifest, "info"), "description"),
+			Tags:        stringsMember(objectMember(p.Manifest, "info"), "tags"),
+			Explicit:    p.Explicit,
+			Ref:         p.Ref,
+			Files:       slices.Clone(p.Files),
+			Worlds:      slices.Clone(p.Worlds),
 		})
 	}
 	return out, nil
@@ -662,6 +706,7 @@ func (e *Engine) openWorkspace(ctx context.Context) (*workspace, error) {
 	}
 	res := newResolver(ctx, p, env, e.warning)
 	res.compat = e.legacyVariantsOn(env) // compat_legacy_variants.go
+	res.installedLocal = func(id string) []ref.Ref { return installedLocalSources(lf.Packages, id) }
 	for i := range lf.Packages {
 		pkg := &lf.Packages[i]
 		if pkg.Commit == "" {
@@ -847,7 +892,7 @@ func (e *Engine) determineEnvironment(lf *pkgmodel.LockFile) (environment, error
 	if platform == "" {
 		platform = CurrentPlatform()
 	}
-	return environment{Side: e.side, Platform: platform}, nil
+	return environment{Side: e.side, Platform: platform, GameVersion: e.opts.GameVersion}, nil
 }
 
 // parseRequests parses package arguments; local paths are relative to the
@@ -1254,7 +1299,7 @@ func (e *Engine) changes(ws *workspace, op operation, p *plan) changeSet {
 			// A kept package requested by another source, e.g.
 			// "<repo>@<version>" for a package installed from "<repo>",
 			// records the source it is requested by now.
-			if m, ok := members[key]; ok && isExplicit && kept[key] && m.source.String() != pkg.Ref {
+			if m, ok := members[key]; ok && isExplicit && kept[key] && m.source.String() != pkg.Ref && m.recordRef == "" {
 				entry.Ref = m.source.String()
 			}
 			final = append(final, entry)
@@ -1456,9 +1501,14 @@ func (e *Engine) execute(ctx context.Context, ws *workspace, op operation, cs ch
 			IgnoreScripts: op.ignoreScripts, OverridableOwners: overridable}
 	}
 
+	hooks, err := e.confirmHooks(ctx, ws, op, cs)
+	if err != nil {
+		return err
+	}
+
 	var plans []plannedChange
 	installs := map[*install.Plan]bool{}
-	for _, c := range cs.changes {
+	for ci, c := range cs.changes {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -1473,7 +1523,9 @@ func (e *Engine) execute(ctx context.Context, ws *workspace, op operation, cs ch
 			if err != nil {
 				return err
 			}
-			pl, err := e.inst.PlanUninstall(ctx, view, options(nil), &pkg, entry)
+			opts := options(nil)
+			opts.SkipHooks = hooks.skip[ci]
+			pl, err := e.inst.PlanUninstall(ctx, view, opts, &pkg, entry)
 			if err != nil {
 				return err
 			}
@@ -1491,14 +1543,19 @@ func (e *Engine) execute(ctx context.Context, ws *workspace, op operation, cs ch
 			if op.dryRun {
 				e.info("Dry run: would install" + what)
 			}
-			pl, err := e.inst.PlanInstall(ctx, view, options(c.overridable), cand.installPackage())
+			opts := options(c.overridable)
+			opts.SkipHooks = hooks.skip[ci]
+			pl, err := e.inst.PlanInstall(ctx, view, opts, cand.installPackage())
 			if err != nil {
 				return err
 			}
 			plans = append(plans, plannedChange{message: "Installing" + what,
 				pkg: cand.Identity() + "@" + cand.version.String(), plan: pl})
 			installs[pl] = true
-			remaining = append(remaining, remainingPackage{pkg: locked(cand, c.explicit, pl.OwnedFiles), origin: -1})
+			pkg := locked(cand, c.explicit, pl.OwnedFiles)
+			pkg.Worlds = slices.Clone(pl.Worlds)
+			pkg.HooksConfirmed = hooks.confirmed[ci]
+			remaining = append(remaining, remainingPackage{pkg: pkg, origin: -1})
 		case markExplicitChange:
 			pkg := ws.lock.Packages[c.origin]
 			if !pkg.Explicit {
@@ -1668,11 +1725,15 @@ func (e *Engine) execute(ctx context.Context, ws *workspace, op operation, cs ch
 
 // locked is the state file entry of an installed candidate.
 func locked(c *candidate, explicit bool, files []string) pkgmodel.LockedPackage {
+	source := c.source.String()
+	if c.recordRef != "" {
+		source = c.recordRef // a content package of levimc.internal (internal.go)
+	}
 	return pkgmodel.LockedPackage{
 		Manifest: c.manifest,
 		Variant:  c.variant,
 		Explicit: explicit,
-		Ref:      c.source.String(),
+		Ref:      source,
 		Commit:   commitOf(c),
 		Files:    append([]string{}, files...),
 	}
@@ -1715,9 +1776,11 @@ func (e *Engine) pinnedCandidate(ctx context.Context, ws *workspace, p *pkgmodel
 		if err != nil {
 			return nil, err
 		}
-		// The packages of CurseForge are in no repository and have no commit.
+		// The packages of CurseForge are in no repository and have no commit,
+		// nor have the content packages of levimc.internal (internal.go).
 		cf := source.Kind == ref.KindSpec && isCurseForge(source.Target)
-		spec := source.Kind == ref.KindSpec && !cf
+		internal := source.Kind == ref.KindSpec && pkgmodel.IsInternalID(source.Target)
+		spec := source.Kind == ref.KindSpec && !cf && !internal
 		if spec && p.Commit == "" {
 			return nil, &pkgfile.LockFormatError{Message: fmt.Sprintf("The entry of '%s' has no \"commit\""+
 				" field, which every package from a remote repository (%s) must have.",
@@ -1731,7 +1794,18 @@ func (e *Engine) pinnedCandidate(ctx context.Context, ws *workspace, p *pkgmodel
 		src := archive.Defer(func() (archive.Source, error) {
 			var h *archiveHandle
 			var err error
-			if cf {
+			if internal {
+				locals := installedLocalSources(ws.lock.Packages, source.Target)
+				if len(locals) == 0 {
+					return nil, unavailablef(nil, "%s is a content package of %s, which comes only from a file"+
+						" imported into this instance; import the file again.", source.Target, pkgmodel.InternalDomain)
+				}
+				plain, perr := locals[0].WithVariant("")
+				if perr != nil {
+					return nil, perr
+				}
+				h, err = provider.Open(ctx, plain)
+			} else if cf {
 				h, err = provider.OpenVersion(ctx, source.Target, specVersion{Version: version, Tag: version.String()})
 			} else if spec {
 				h, err = provider.OpenCommit(ctx, source.Target, commit)
@@ -1912,6 +1986,30 @@ func stringMember(manifest any, name string) string {
 	return ""
 }
 
+// stringsMember is the strings of the array member name of a manifest
+// object (other items left out), or nil.
+func stringsMember(manifest any, name string) []string {
+	items, _ := objectMember(manifest, name).([]any)
+	var out []string
+	for _, item := range items {
+		if s, ok := item.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// objectMember is the member name of a manifest object, or nil.
+func objectMember(manifest any, name string) any {
+	type getter interface{ Get(string) (any, bool) }
+	if o, ok := manifest.(getter); ok {
+		if v, ok := o.Get(name); ok {
+			return v
+		}
+	}
+	return nil
+}
+
 func foldSet(names []string) map[string]bool {
 	m := map[string]bool{}
 	for _, n := range names {
@@ -1927,4 +2025,120 @@ func containsIdentity(list []string, identity string) bool {
 		}
 	}
 	return false
+}
+
+// hookDecisions are the answers of confirmHooks, by index of the change.
+type hookDecisions struct {
+	// skip marks the changes whose hook commands do not run.
+	skip map[int]bool
+	// confirmed is the hooks hash that an install change records as
+	// confirmed ("" for none).
+	confirmed map[int]string
+}
+
+// confirmHooks decides which hook commands of the changes run (lip's
+// protocol/lip-workspace.md, "Confirming hook commands"): a package that is
+// installed with hook commands, or uninstalled with uninstall hook commands,
+// needs a confirmation unless the state file records its hooks hash as
+// confirmed for the installed package of the same identity. Those are asked
+// about once (Options.ConfirmHooks); a dry run names their commands instead.
+func (e *Engine) confirmHooks(ctx context.Context, ws *workspace, op operation, cs changeSet) (hookDecisions, error) {
+	d := hookDecisions{skip: map[int]bool{}, confirmed: map[int]string{}}
+	before := map[string]string{}
+	for i := range ws.lock.Packages {
+		p := &ws.lock.Packages[i]
+		if p.HooksConfirmed != "" {
+			before[ref.Fold(install.LockedIdentity(p))] = p.HooksConfirmed
+		}
+	}
+	type pending struct {
+		index int
+		hash  string
+	}
+	var need []pending
+	var ask []HookConfirmation
+	for ci, c := range cs.changes {
+		var identity, version string
+		var hooks pkgmodel.Hooks
+		uninstall := false
+		switch c.kind {
+		case installChange:
+			if c.candidate.entry == nil {
+				continue
+			}
+			identity, version = c.candidate.Identity(), c.candidate.version.String()
+			hooks = c.candidate.entry.Hooks
+			if !hooks.HasCommands() {
+				continue
+			}
+		case uninstallChange:
+			pkg := ws.lock.Packages[c.origin]
+			entry, err := lockedEntry(&pkg, ws.env)
+			if err != nil {
+				return d, err
+			}
+			identity, version = install.LockedIdentity(&pkg), install.LockedVersion(&pkg)
+			hooks, uninstall = entry.Hooks, true
+			if !hooks.HasUninstallCommands() {
+				continue
+			}
+		default:
+			continue
+		}
+		hash := pkgmodel.HooksHash(hooks)
+		known := before[ref.Fold(identity)] == hash
+		if c.kind == installChange && known {
+			d.confirmed[ci] = hash
+		}
+		if op.ignoreScripts || known {
+			continue
+		}
+		need = append(need, pending{ci, hash})
+		var commands []string
+		add := func(stage string, list []string) {
+			for _, cmd := range list {
+				commands = append(commands, stage+": "+cmd)
+			}
+		}
+		if uninstall {
+			add("pre_uninstall", hooks.PreUninstall)
+			add("post_uninstall", hooks.PostUninstall)
+		} else {
+			add("pre_install", hooks.PreInstall)
+			add("post_install", hooks.PostInstall)
+			add("pre_uninstall", hooks.PreUninstall)
+			add("post_uninstall", hooks.PostUninstall)
+		}
+		ask = append(ask, HookConfirmation{Identity: identity, Version: version, Uninstall: uninstall, Commands: commands})
+	}
+	if len(need) == 0 {
+		return d, nil
+	}
+	if op.dryRun {
+		for _, a := range ask {
+			e.info(fmt.Sprintf("Dry run: would ask whether to run the hook commands of package '%s' version %s: %s",
+				a.Identity, a.Version, strings.Join(a.Commands, "; ")))
+		}
+		return d, nil
+	}
+	yes := true
+	if e.opts.ConfirmHooks != nil {
+		var err error
+		if yes, err = e.opts.ConfirmHooks(ctx, ask); err != nil {
+			return d, err
+		}
+	}
+	for _, n := range need {
+		if yes {
+			if cs.changes[n.index].kind == installChange {
+				d.confirmed[n.index] = n.hash
+			}
+		} else {
+			d.skip[n.index] = true
+		}
+	}
+	if !yes {
+		e.warning("The hook commands that were not confirmed are skipped.")
+	}
+	return d, nil
 }

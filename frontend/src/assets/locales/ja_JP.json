@@ -14,8 +14,6 @@
     "home": "ホーム",
     "local_install": "ローカルインストール",
     "mods": "Mod",
-    "mod_details": "Mod詳細",
-    "package_details": "パッケージ詳細",
     "updating": "ランチャーの更新"
   },
   "theme": {
@@ -23,7 +21,7 @@
   },
   "launcherpage": {
     "launch_button": "起動",
-    "content_manage": "コンテンツ管理",
+    "content_manage": "リソース管理",
     "go_version_settings": "インスタンス設定",
     "manage_versions": "インスタンス一覧",
     "search_versions": "インスタンス名またはゲームバージョンで検索",
@@ -138,7 +136,7 @@
       "launch_dependencies": "GameInput、Visual C++ランタイム、Gaming Servicesが不足している場合は、起動前にLeviLauncherがインストールを案内します。",
       "mods_card": "Mods カードには現在のインスタンスで有効な Mod が表示され、ワンクリックで Mods ページを開けます。",
       "content_counts_card": "コンテンツ管理カードにはワールド、リソースパック、ビヘイビアパックの数が表示され、各行から対応ページを直接開けます。",
-      "content_download_sources": "ダウンロードカードから CurseForge と LeviMC Mods に直接移動でき、ランチャー内でコンテンツを探せます。",
+      "content_download_sources": "リソースハブのカードから LeviMC と CurseForge を直接閲覧でき、ランチャー内でコンテンツを探せます。",
       "settings_personalize": "設定ではテーマ、配色、背景などの外観オプションを調整でき、使い方に合わせてランチャーを整えられます。",
       "settings_storage_path": "保存先パスは設定から変更できます。移動や保存の前に、対象フォルダーが書き込み可能か確認してください。",
       "download_mirror": "ダウンロードが遅い場合は、設定でミラーや関連するネットワーク項目を見直してみてください。",
@@ -152,7 +150,8 @@
     "content": {
       "none": "Modがインストールされていません"
     },
-    "manage": "Mod管理"
+    "manage": "Mod管理",
+    "by_author": "作者: {{author}}"
   },
   "download_manager": {
     "install_prompt": {
@@ -310,7 +309,10 @@
       "wine_bridge_failed_toast": "ゲームと LeviLamina はインストールされましたが、LeviWineBridge のインストールに失敗しました。",
       "wine_bridge_failed_title": "LeviWineBridge をインストールできませんでした",
       "wine_bridge_failed_body": "Minecraft と LeviLamina はすぐにプレイできます。LeviWineBridge は後で MOD カタログからインストールできます。",
-      "wine_bridge_open_catalog": "LeviWineBridge をインストール"
+      "wine_bridge_open_catalog": "LeviWineBridge をインストール",
+      "pending_mod_hint": "インスタンスの作成後に {{name}} {{version}} をインストールします。",
+      "pending_mod_installing": "{{name}} をインストール中…",
+      "pending_mod_failed_title": "インスタンスは作成されましたが、{{name}} をインストールできませんでした"
     },
     "customappx": {
       "modal": {
@@ -402,6 +404,10 @@
         "preset_custom": "カスタム",
         "save_success": "GitHub プロキシを保存しました",
         "save_failed": "GitHub プロキシの保存に失敗しました"
+      },
+      "run_hooks": {
+        "title": "Run hook commands",
+        "desc": "Run the commands that packages run when they are installed or uninstalled (lip's run_hooks). New or changed commands are shown for you to confirm first."
       }
     },
     "mirror_source": {
@@ -652,7 +658,8 @@
     "remove": "削除",
     "tip": "ヒント",
     "feature_unavailable": "この機能は一時的に利用できません",
-    "unknown": "不明"
+    "unknown": "不明",
+    "import_resources": "リソースをインポート"
   },
   "useravatar": {
     "xbox_live": "Xbox Live",
@@ -701,8 +708,6 @@
     "sort_time": "時間",
     "sort_asc": "昇順",
     "sort_desc": "降順",
-    "drop_hint": ".mcworld/.mcpack/.mcaddon をドラッグしてインポート",
-    "import_button": "インポート",
     "transfer_resources_button": "コンテンツを移行",
     "transfer_resources_title": "コンテンツを別のインスタンスへ移行",
     "transfer_resources_body_overview": "現在のインスタンスにあるリソースパック、ビヘイビアーパック、スキンパック、ワールドをすべて対象のインスタンスにコピーします。対象のインスタンスを選んでください。",
@@ -753,7 +758,8 @@
     "sort_old_new": "古い順",
     "sort_new_old": "新しい順",
     "previous_screenshot": "前のスクリーンショット",
-    "next_screenshot": "次のスクリーンショット"
+    "next_screenshot": "次のスクリーンショット",
+    "packages": "すべてのパッケージ"
   },
   "versions": {
     "info": {
@@ -1012,6 +1018,7 @@
     "ERR_PKG_VERSION_REQUIRED": "パッケージのバージョンが必要です",
     "ERR_PKG_LOCAL_NOT_FOUND": "パッケージが見つかりません。",
     "ERR_PKG_LOCAL_NOT_A_PACKAGE": "LeviMC パッケージではありません（lip.toml がありません）。",
+    "ERR_WORLD_EXISTS_SKIPPED": "ワールドが既にあるためスキップ。",
     "ERR_PKG_INSTALL_FAILED": "パッケージのインストールに失敗しました",
     "ERR_PKG_UNINSTALL_FAILED": "パッケージのアンインストールに失敗しました",
     "ERR_PKG_QUERY_FAILED": "パッケージの状態の照会に失敗しました",
@@ -1039,6 +1046,7 @@
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_INSTALL_FAILED": "一部の 管理パッケージのインストールに失敗しました",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_MISSING": "一部の 管理パッケージを復元できませんでした",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_VERSION_MISMATCH": "一部の 管理パッケージのバージョンがバックアップと一致しません",
+    "ERR_INSTANCE_BACKUP_RESTORE_CONFIG_MOD_MISSING": "一部の Mod 設定は、対応する Mod がインストールされていないため復元されませんでした",
     "ERR_AUTH_FAILED": "現在のアカウントでダウンロードを認証できませんでした。接続を確認し、ランチャーのアバターからアカウントを更新して再試行してください。",
     "ERR_AUTH_TIMEOUT": "サインインがタイムアウトしました。もう一度お試しください。",
     "ERR_AUTH_DEVICE_CACHE": "デバイス認証のキャッシュを読み取れませんでした。現在のWindowsユーザーとファイルのアクセス許可を確認してください。",
@@ -1085,7 +1093,31 @@
     "ERR_UWP_INTEGRITY": "インストーラーの整合性チェックに失敗しました。もう一度ダウンロードしてください。",
     "ERR_UWP_NOT_REGISTERED": "このインスタンスはWindowsに登録されていません。先に「登録」を選び、登録が完了してから起動してください。",
     "ERR_UWP_PREPARE": "このインスタンスのWindowsへの登録準備ができませんでした。インスタンスフォルダーのアクセス許可を確認してから、もう一度お試しください。",
-    "ERR_PKG_INVALID_GITHUB_PROXY": "有効な HTTP(S) URL を入力してください"
+    "ERR_PKG_INVALID_GITHUB_PROXY": "有効な HTTP(S) URL を入力してください",
+    "ERR_UNSUPPORTED_FILE": "対応していないファイルまたはフォルダーです。.mcworld、.mcpack、.mcaddon、.mcmod、.mcmodpack、.zip、.toml、.dll またはフォルダーをインポートしてください。",
+    "ERR_NOT_A_MODPACK": "Mod パックではありません。.mcmodpack ファイルは、lip.toml が \"@modpack\" とゲーム（github.com/LiteLDev/minecraft）に依存する ZIP アーカイブである必要があります。",
+    "ERR_FILE_NOT_FOUND": "ファイルまたはフォルダーが見つかりません。",
+    "ERR_ARKE_GAME_UNSUPPORTED": "このインスタンスのゲームバージョンに対応する Arke がありません。",
+    "ERR_ARKE_NEEDS_LL_CHANGE": "Arke にはこのインスタンスとは別の LeviLamina バージョンが必要です。先に LeviMC の Arke ページから Arke をインストールしてから、シェーダーパックをインストールしてください。",
+    "ERR_PKG_INDEX_UNAVAILABLE": "Mod カタログ（levimc.org）に接続できません。",
+    "ERR_MODCFG_PATH": "この設定ファイルを開けません。",
+    "ERR_MODCFG_READ": "設定ファイルを読み取れません。",
+    "ERR_MODCFG_PARSE": "設定ファイルが有効な JSON または TOML ではないため、編集できません。",
+    "ERR_MODCFG_VALUE": "この値をファイルに書き込めません。",
+    "ERR_MODCFG_WRITE": "設定ファイルを書き込めません。",
+    "ERR_MODPACK_PACKAGE_STATE": "このインスタンスにインストールされたパッケージを読み取れません。",
+    "ERR_MODPACK_EXPORT": "Modパックを書き込めません。",
+    "ERR_MODPACK_INVALID_METADATA": "Modパックの名前、ID、またはバージョンが無効です。",
+    "ERR_MODPACK_OUTPUT": "その場所に Mod パックを保存できません。",
+    "ERR_MODPACK_READ": "Modパックを読み取れません：有効な lip.toml がありません。",
+    "ERR_MODPACK_NO_CLIENT_ENTRY": "このパッケージには Minecraft クライアント向けの内容がありません。",
+    "ERR_MODPACK_NO_GAME_DEPENDENCY": "この Mod パックは必要な Minecraft や LeviLamina を指定していません。",
+    "ERR_MODPACK_LOADER_DB": "LeviLamina のバージョン一覧を読み込めません。接続を確認して再試行してください。",
+    "ERR_MODPACK_NO_GAME": "この Mod パックの要件を満たす正式版 Minecraft がありません。",
+    "ERR_MODPACK_NO_GAME_VERSION": "このインスタンスのゲームバージョンが不明か、1.21.130 のような形式ではないため、Mod パックとしてエクスポートできません。",
+    "ERR_OPTIONS_NOT_FOUND": "このプレイヤーにはまだ options.txt がありません。先にこのプレイヤーでゲームを起動してください。",
+    "ERR_OPTIONS_INVALID": "キーに「:」、値に改行は使えません。",
+    "ERR_OPTIONS_NO_PLAYER": "このインスタンスにはまだプレイヤープロファイルがありません。ゲームを起動してサインインしてください。"
   },
   "filemanager": {
     "sort": {
@@ -1108,9 +1140,6 @@
     }
   },
   "mods": {
-    "import_button": ".mcmodをインポート",
-    "file_filter_mcmod": "LeviLauncher Mod (*.mcmod)",
-    "file_filter_package": "LeviMC パッケージ (*.zip、*.toml)",
     "file_filter_all": "すべてのファイル (*.*)",
     "importing_title": "インポート中…",
     "importing_body": "選択したファイルを処理しています。お待ちください。",
@@ -1126,10 +1155,6 @@
     "field_entry": "エントリ",
     "field_author": "作者",
     "confirm_delete_body": "本当にこの {{type}} を削除しますか？この操作は取り消せません。",
-    "dll_modal_title": "DLL Modをインポート",
-    "dll_name": "Mod名",
-    "dll_type": "タイプ",
-    "dll_version": "バージョン",
     "err_invalid_name": "インスタンス名またはMod名が無効です",
     "err_access_versions_dir": "インスタンスフォルダーにアクセスできません",
     "err_create_target_dir": "ターゲットディレクトリの作成に失敗しました",
@@ -1152,7 +1177,6 @@
     "toggle_desc_on": "Modは有効になっており、ゲーム開始時に読み込まれます。",
     "toggle_desc_off": "Modは無効になっており、ゲーム開始時に読み込まれません。",
     "only_enabled": "有効なModのみ表示",
-    "drop_hint": ".mcmodファイルをドロップしてModをインポート",
     "err_pkg_install_failed_suggestion": "インストールに失敗しました。インスタンスとLeviLaminaが正しくインストールされているか確認してから、もう一度お試しください。",
     "rc_warning": {
       "title": "実験的バージョン警告",
@@ -1162,6 +1186,27 @@
     },
     "action_update": "更新",
     "action_uninstall": "アンインストール",
+    "action_configure": "設定",
+    "config_rejected": "変更は適用されませんでした",
+    "config_no_null": "TOML には null がありません。",
+    "config_discard": "破棄して閉じる",
+    "config_unsaved": "{{n}} 個のファイルに未保存の変更があります。閉じると破棄されます。",
+    "config_none": "この Mod には設定ファイルがありません。",
+    "config_schema_used": "スキーマ: {{ref}}",
+    "config_schema_unused": "スキーマは使用されません: {{reason}}",
+    "config_json_note": "JSON ファイルを保存するとコメントは削除されます。",
+    "config_invalid": "無効",
+    "config_remove": "{{name}} を削除",
+    "config_number": "数値",
+    "config_set_value": "値を設定",
+    "config_new_key": "新しいキー",
+    "config_add": "追加",
+    "config_type_string": "テキスト",
+    "config_type_number": "数値",
+    "config_type_boolean": "真偽値",
+    "config_type_object": "オブジェクト",
+    "config_type_array": "配列",
+    "config_type_null": "null",
     "action_promote_install": "手動インストール済みとして記録",
     "action_promote_install_success": "{{name}}を手動インストール済みとして記録しました。自動で削除されなくなります",
     "action_promote_install_failed_no_version": "このパッケージのインストール済みバージョンが見つかりません",
@@ -1192,7 +1237,7 @@
     "decline": "拒否して終了"
   },
   "contentdownload": {
-    "title": "コンテンツダウンロード"
+    "title": "リソースハブ"
   },
   "curseforge": {
     "title": "CurseForge",
@@ -1210,9 +1255,7 @@
     "select_category": "カテゴリーを選択",
     "sort_by": "並び替え",
     "select_sort": "並び替えを選択",
-    "no_results": "結果が見つかりません",
-    "by_author": "作者: {{author}}",
-    "no_description": "説明はありません。",
+    "by_author": "作者：{{author}}",
     "downloads": "ダウンロード数",
     "updated": "更新日",
     "created": "作成日",
@@ -1221,8 +1264,6 @@
     "mod_not_found": "MODが見つかりません",
     "go_back": "戻る",
     "by": "作者",
-    "updated_date": "更新日 {{date}}",
-    "download_count": "{{count}} ダウンロード",
     "install_action": "インストール",
     "website": "ウェブサイト",
     "source": "ソース",
@@ -1256,9 +1297,16 @@
       "success_desc": "コンテンツは選択したインスタンスに正常にインポートされました。",
       "failed_msg": "インポート失敗",
       "next": "次へ",
-      "close": "閉じる"
+      "close": "閉じる",
+      "installing_title": "パッケージをインストール中",
+      "installing_body": "パッケージマネージャーでファイルをインストールしています…",
+      "package_success_msg": "インストールしました",
+      "package_success_desc": "コンテンツはパッケージとしてインストールされました。パッケージマネージャーで追跡され、更新やアンインストールができます。",
+      "also_installs": "一緒に公開されたもう一方のファイルもインストールします：{{files}}",
+      "arke_check": "Arke を確認中",
+      "arke_installing_body": "シェーダーの実行に必要な Arke を確認し、未導入ならインストールしています…",
+      "shader_success_desc": "シェーダーパックをパッケージとして Arke の shaderpacks フォルダーにインストールしました（パッケージ管理で追跡されます）。ゲーム内で左上の Arke 設定ボタンから選択してください。"
     },
-    "mod_details_aria_label": "Mod 詳細",
     "loading_description": "説明を読み込み中…",
     "mod_tabs": {
       "description": "説明",
@@ -1275,13 +1323,15 @@
         "downloads": "ダウンロード数",
         "actions": "アクション"
       }
-    }
+    },
+    "shaders_class": "シェーダー（Arke）"
   },
   "catalog": {
-    "search_placeholder": "Mod を検索…",
+    "search_placeholder": "リソースを検索…",
     "sort_by": "並び替え",
     "select_sort": "並び替えを選択",
-    "no_description": "説明なし",
+    "no_description": "説明はありません。",
+    "no_results": "一致するリソースはありません。",
     "ll_version_label": "LeviLamina バージョン",
     "ll_version_placeholder": "LeviLamina バージョンを選択",
     "ll_all_versions": "すべての LeviLamina バージョン",
@@ -1323,23 +1373,26 @@
       "current_installed_version_label": "現在インストール済みのバージョン",
       "checking_current_installed_version": "現在インストール済みのバージョンを確認しています…",
       "prerelease": "プレリリース",
+      "modpack": "Modパック",
       "released_on": "公開日 {{date}}",
-      "no_client_variant": "この Mod には {{platform}} のクライアント向けバリアントがないため、LeviLauncher ではインストールできません。"
+      "no_client_variant": "この Mod には {{platform}} のクライアント向けバリアントがないため、LeviLauncher ではインストールできません。",
+      "new_instance_hint": "バージョン {{version}} は Minecraft {{gameVersion}} と LeviLamina {{llVersion}} で動作します。そのゲームの新しいインスタンスで実行できます。",
+      "new_instance_hint_game": "バージョン {{version}} は Minecraft {{gameVersion}} で動作します。そのゲームの新しいインスタンスで実行できます。",
+      "new_instance_button": "Minecraft {{gameVersion}} の新しいインスタンス"
     },
     "guide": {
       "open_button": "開発者ガイド",
-      "title": "LeviMC Mods 開発者ガイド",
-      "description": "自分の Mod を LeviLauncher の LeviMC Mods ページに掲載したい場合は、ドキュメントに従って lip.toml を用意して公開してください。",
+      "title": "LeviMC 開発者ガイド",
+      "description": "自分の Mod を LeviLauncher の LeviMC に掲載したい場合は、ドキュメントに従って lip.toml を用意して公開してください。",
       "manifest_hint": "LeviLauncher は、最新バージョンの lip.toml に side = \"client\" かつ platform = \"win-x64\" のエントリがある Mod を掲載し、それに合うバリアントをインストールします（\"client\"、次に既定のバリアント \"\"、その他は名前順）。",
       "variant_hint": "対応するサイドとプラットフォームごとにエントリを追加してください。例：サーバー用エントリの隣に side = \"client\"、platform = \"win-x64\" の [[variants.\"\"]] エントリを追加します。[info] tags に \"library\" や \"economy\" などの推奨タグを付けると、そのフィルターに表示されます。",
       "docs_button": "完全な仕様を見る",
       "close_button": "閉じる"
     },
-    "title": "LeviMC Mods",
+    "title": "LeviMC",
     "sort_options": {
       "relevance": "関連度",
       "popularity": "人気",
-      "stars": "スター",
       "updated": "更新順",
       "newest": "新着順"
     },
@@ -1348,6 +1401,7 @@
       "title_count": "フィルター（{{count}}）",
       "clear": "すべてのフィルターをクリア",
       "active": "適用中のフィルター",
+      "category": "カテゴリー",
       "tags": "タグ",
       "other_tags": "その他のタグ",
       "license": "ライセンス",
@@ -1362,6 +1416,12 @@
       "depends_on": "{{name}} に依存",
       "more_by_owner": "{{owner}} の他の Mod",
       "more_tags": "他 {{count}} 件"
+    },
+    "category": {
+      "mod": "Mod",
+      "modpack": "Modパック",
+      "addon": "アドオン",
+      "world": "ワールド"
     },
     "tags": {
       "adventure": "冒険",
@@ -1392,9 +1452,10 @@
       "none": "ライセンスなし"
     },
     "variant_default": "既定",
-    "mod_id": "Mod ID",
+    "mod_id": "リソース ID",
     "by_author_inline": "作者：{{author}}",
-    "package_details_aria_label": "パッケージ詳細",
+    "downloads_count": "{{value}} ダウンロード",
+    "updated_date": "更新日 {{date}}",
     "task_console": {
       "title_install": "インストール中",
       "title_upgrade": "アップグレード中",
@@ -1647,15 +1708,196 @@
     "resolving_download": "ダウンロード先を取得中…"
   },
   "deeplink": {
-    "dialog_notice": "Web サイトまたは他のアプリからの levilauncher:// リンクが、この Mod のインストールを求めています。インスタンスを選んで確定するまで、何もインストールされません。",
+    "dialog_notice": "Web サイトまたは他のアプリからの levimc:// リンクが、この Mod のインストールを求めています。インスタンスを選んで確定するまで、何もインストールされません。",
     "mod_label": "Mod",
     "compatible_only": "この Mod が対応するゲームバージョンのインスタンスのみを表示しています。",
     "no_compatible_instance": "この Mod が対応するゲームバージョンのインスタンスがないため、すべてのインスタンスを表示しています。",
-    "not_in_catalog": "リンクが指定した {{id}} は LeviMC Mod カタログにないか、確認できませんでした。何もインストールされていません。",
+    "not_in_catalog": "リンクが指定した {{id}} は LeviMC にないか、確認できませんでした。何もインストールされていません。",
     "load_failed": "リンクが指定したのは {{id}} です。何もインストールされていません。",
     "version_unavailable": "リンクが指定した {{name}} のバージョン {{version}} には {{platform}} 向けのビルドがありません。何もインストールされていません。下から別のバージョンを選んでください。",
     "variant_unavailable": "リンクが指定した {{name}} の {{variant}} バリアントには {{platform}} 向けのビルドがありません。何もインストールされていません。",
     "no_installable_version": "{{name}} には {{platform}} にインストールできるバージョンがありません。何もインストールされていません。",
-    "no_instances": "リンクが Mod のインストールを求めていますが、インスタンスがまだありません。インスタンスを作成してから、もう一度リンクを開いてください。"
+    "no_instances": "リンクが Mod のインストールを求めていますが、インスタンスがまだありません。インスタンスを作成してから、もう一度リンクを開いてください。",
+    "server_needs_lip": "このリンクはサーバーへの {{name}} のインストールを求めています。サーバーは lip でインストールしますが、lip が見つかりません。{{url}} から入手して、もう一度リンクを開いてください。何もインストールされていません。"
+  },
+  "import": {
+    "file_filter": "インポート可能なファイル",
+    "choose_files": "ファイルを選択…",
+    "choose_folders": "フォルダーを選択…",
+    "more_options": "その他のインポート方法",
+    "drop_hint": "ワールド、パック、アドオン、Mod（.mcworld .mcpack .mcaddon .mcmod .mcmodpack .zip .toml .dll）またはフォルダーをドロップしてインポート",
+    "overwrite_body": "同じ名前または UUID のものが既にインストールされています。上書きしますか？",
+    "dll": {
+      "title": "DLL Mod のマニフェストを入力",
+      "description": ".dll を Mod として読み込むには manifest.json が必要です。各項目を入力してください。書き込まれるファイルがプレビューに表示されます。",
+      "name": "名前",
+      "version": "バージョン",
+      "type": "種類",
+      "author": "作者",
+      "author_placeholder": "任意",
+      "entry": "エントリー（.dll ファイル）",
+      "preview": "manifest.json のプレビュー",
+      "name_required": "名前を入力してください",
+      "name_invalid": "名前に / \\ : < > \" | ? * は使えず、. や .. にもできません",
+      "version_invalid": "1.0.0 のような形式で入力してください",
+      "type_preload_native": "ゲーム起動前にランチャーが読み込みます",
+      "type_native": "LeviLamina が読み込みます"
+    }
+  },
+  "packagespage": {
+    "kind": {
+      "mods": "Mod",
+      "resource": "リソースパック",
+      "behavior": "ビヘイビアーパック",
+      "skin": "スキンパック",
+      "world": "ワールド"
+    },
+    "count": {
+      "mods": "Mod {{count}}",
+      "resource": "リソースパック {{count}}",
+      "behavior": "ビヘイビアーパック {{count}}",
+      "skin": "スキンパック {{count}}",
+      "world": "ワールド {{count}}"
+    },
+    "dependency": "依存関係",
+    "file_label": "ファイル {{id}}",
+    "uninstall_title": "パッケージをアンインストール",
+    "uninstall_package": "パッケージをアンインストール",
+    "uninstall_body": "パッケージ {{name}} をアンインストールしますか？インストールされた Mod とパックも削除されます。",
+    "uninstall_world_note": "インストールされたワールドは残ります。不要ならワールド一覧から削除してください。",
+    "uninstall_success": "{{name}} をアンインストールしました",
+    "expand": "展開",
+    "collapse": "折りたたむ",
+    "empty": "このインスタンスにパッケージマネージャーでインストールされたコンテンツはありません。"
+  },
+  "resource": {
+    "details_title": "リソースの詳細",
+    "details_aria_label": "リソースの詳細",
+    "readme": "README",
+    "size": "サイズ",
+    "modified": "更新日時",
+    "installed_in": "{{instance}} にインストール済み",
+    "manage_packages": "パッケージを管理",
+    "members": "インストール済みのコンテンツ",
+    "local_info": "ローカル情報",
+    "own_name": "元の名前",
+    "min_engine_version": "最小エンジンバージョン",
+    "entry": "エントリ",
+    "mod_type": "種類",
+    "path": "場所",
+    "not_found": "このリソースはインストールされていません",
+    "package_items": "パッケージ内の {{count}} 項目",
+    "source": {
+      "catalog": "LeviMC",
+      "curseforge": "CurseForge",
+      "lip-local": "ローカルパッケージ",
+      "unmanaged": "手動インポート"
+    },
+    "kind": {
+      "mod": "Mod",
+      "behavior": "ビヘイビアーパック",
+      "resource": "リソースパック",
+      "skin": "スキンパック",
+      "world": "ワールド",
+      "mixed": "アドオン"
+    },
+    "delete_managed": "パッケージ {{name}} によってインストールされました。代わりにパッケージをアンインストールしてください",
+    "delete_dependency": "{{name}} は別のパッケージの依存関係です。代わりにそのパッケージをアンインストールしてください"
+  },
+  "modpack": {
+    "export": {
+      "section_title": "Modパックとして共有",
+      "section_body": "このインスタンスを、友だちがワンステップでインポートできる Mod パックとしてエクスポートします。ゲームファイルは含まれず、外部からの Mod は正確なバージョンで参照されます。",
+      "button": "Modパックをエクスポート",
+      "title": "Modパックをエクスポート",
+      "description": "共有する内容を選んでください。外部からインストールしたパッケージは正確なバージョンで参照され、インポート時にダウンロードされます。ほかに入手先のないものだけがファイルに含まれます。",
+      "confirm": "エクスポート…",
+      "save_title": "Modパックを保存",
+      "file_filter": "Modパック (.mcmodpack)",
+      "done": "Modパックを {{path}} に保存しました",
+      "failed": "エクスポートに失敗しました（{{code}}）",
+      "name": "名前",
+      "version": "バージョン",
+      "id": "パッケージ ID",
+      "description_label": "説明",
+      "id_invalid": "modpack.local/my-pack のようなモジュールパスを使用してください",
+      "version_invalid": "1.0.0 のようなバージョンを使用してください",
+      "name_required": "名前を入力してください",
+      "kind_modpack": "Minecraft {{game}} と LeviLamina {{leviLamina}} 用の Modパック：インポートすると、それらを使った新しいインスタンスが作成されます。",
+      "kind_modpack_no_loader": "LeviLamina を含まない Minecraft {{game}} 用の Modパック：インポートすると、そのゲームバージョンの新しいインスタンスが作成されます。",
+      "game_differs": "このインスタンスは Minecraft {{game}} ですが、このバージョンの LeviLamina はインポート時に Minecraft {{setup}} をセットアップします。",
+      "player": "ワールドのプレイヤー",
+      "contents": "内容",
+      "size": "圧縮後：{{size}}",
+      "empty": "共有できるものはまだありません。",
+      "required": "必須",
+      "progress": "{{total}} 中 {{done}} を圧縮中",
+      "group": {
+        "dependency": "依存関係",
+        "config": "Mod の設定",
+        "mod": "Mod",
+        "localPackage": "ローカルパッケージ",
+        "world": "ワールド",
+        "addon": "アドオン",
+        "behaviorPack": "ビヘイビアーパック",
+        "resourcePack": "リソースパック",
+        "skinPack": "スキンパック"
+      },
+      "group_hint": {
+        "dependency": "インポート時に、ここでインストールされている正確なバージョンをダウンロードします。",
+        "config": "あなたの設定で、Mod の既定値を上書きします。",
+        "mod": ".mcmod としてファイルに含めます。",
+        "localPackage": "ローカルファイルからインストールされたため、ファイルに含めます。",
+        "world": ".mcworld としてファイルに含めます。",
+        "addon": ".mcaddon としてファイルに含めます。",
+        "behaviorPack": ".mcpack としてファイルに含めます。",
+        "resourcePack": ".mcpack としてファイルに含めます。",
+        "skinPack": ".mcpack としてファイルに含めます。"
+      }
+    },
+    "import": {
+      "title": "Modパックをインポート",
+      "description": "この Mod パックは、作成時のゲーム（必要な場合は LeviLamina も）で新しいインスタンスをセットアップし、Mod・設定・コンテンツをインストールします。",
+      "install_here": "現在のインスタンスにインストール",
+      "create": "インスタンスを作成",
+      "download_and_create": "ゲームをダウンロードして作成",
+      "target": "Minecraft {{game}} + LeviLamina {{leviLamina}}",
+      "target_game": "Minecraft {{game}}",
+      "target_no_loader": "Minecraft {{game}}（LeviLamina なし）",
+      "installer_ready": "ゲームのインストーラーはダウンロード済みで、再利用されます。",
+      "installer_download": "まずゲームのインストーラーをダウンロードします。完了後、インスタンスの作成を確認します。",
+      "installer_missing": "このゲームバージョンのインストーラーはダウンロードできません。",
+      "download_started": "Minecraft {{version}} をダウンロードしています。完了後、インスタンスの作成を確認します。",
+      "failed": "この Mod パックはインポートできません（{{code}}）"
+    }
+  },
+  "packages": {
+    "hooks_confirm": {
+      "title": "Run the commands of these packages?",
+      "body": "These packages run commands on this computer when they are installed or uninstalled. Run them only if you trust the packages.",
+      "run": "Run commands",
+      "skip": "Skip commands",
+      "uninstall": "uninstall",
+      "hint": "Skipping installs the packages without their commands. You are asked again for commands that change. Settings → Packages turns hook commands off."
+    }
+  },
+  "playerOptions": {
+    "section_title": "ゲームオプション",
+    "section_body": "プレイヤーの options.txt を編集します：グラフィック、操作など、プレイヤーごとに保存される設定です。",
+    "open": "オプションを編集",
+    "title": "ゲームオプション（options.txt）",
+    "description": "保存時に書き込まれます。先にゲームを閉じてください。開いたままだと終了時に上書きされます。",
+    "player": "プレイヤー",
+    "search": "キーまたは値を検索",
+    "empty": "オプションがありません。このプレイヤーでゲームを起動すると表示されます。",
+    "key": "キー",
+    "value": "値",
+    "add": "オプションを追加",
+    "remove": "削除",
+    "save": "保存",
+    "save_count": "{{count}} 件の変更を保存",
+    "saved": "{{count}} 件のオプションを保存しました",
+    "failed": "オプションを更新できませんでした（{{code}}）",
+    "backup_hint": "保存前のファイルは同じ場所に options.txt.backup として残ります。"
   }
 }

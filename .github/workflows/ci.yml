@@ -77,7 +77,7 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -91,13 +91,29 @@ jobs:
         working-directory: frontend
         run: npm run test:modcatalog
 
-      - name: Test the levilauncher:// link routes
+      - name: Test the levimc:// link routes
         working-directory: frontend
         run: npm run test:deeplink
 
       - name: Test the troubleshooting guides and FAQ links
         working-directory: frontend
         run: npm run test:troubleshoot
+
+      - name: Test how resources are described
+        working-directory: frontend
+        run: npm run test:resource-item
+
+      - name: Test where popovers open
+        working-directory: frontend
+        run: npm run test:overlay-boundary
+
+      - name: Test the mod configuration tree
+        working-directory: frontend
+        run: npm run test:mod-config
+
+      - name: Test the modpack export
+        working-directory: frontend
+        run: npm run test:modpack-export
 
       - name: Generate Wails bindings
         shell: bash
@@ -309,7 +325,7 @@ jobs:
           go vet "${PKGS[@]}"
           go test -count=1 "${PKGS[@]}"
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm

@@ -10,48 +10,44 @@ import (
 
 	"github.com/liteldev/LeviLauncher/internal/pkgcore/pkgmodel"
 	"github.com/liteldev/LeviLauncher/internal/pkgmgr"
+	"github.com/liteldev/LeviLauncher/internal/resimport"
 )
 
-// toothFileName is the package file of format 3 and earlier.
-const toothFileName = "tooth.json"
-
-// IsPackageFileName reports whether a file name is that of a package file
-// (any .toml file, read as a lip.toml, or a tooth.json of format 3 and
-// earlier), compared ignoring case.
+// IsPackageFileName reports whether a file name is that of a package file:
+// any .toml file, read as a lip.toml, compared ignoring case.
 func IsPackageFileName(name string) bool {
-	return strings.EqualFold(filepath.Ext(name), ".toml") || strings.EqualFold(name, toothFileName)
+	return strings.EqualFold(filepath.Ext(name), ".toml")
 }
 
-// ZipIsPackage reports whether a ZIP archive is a package: it has a package
-// file at its root.
+// ZipIsPackage reports whether a ZIP archive (a .zip, .mcmod or .mcmodpack
+// file) is a package: it has lip.toml at its root.
 func ZipIsPackage(path string) bool {
 	r, err := zip.OpenReader(path)
 	if err != nil {
 		return false
 	}
 	defer r.Close()
-	for _, f := range r.File {
-		if f.Name == pkgmodel.PackageFileName || f.Name == toothFileName {
-			return true
-		}
-	}
-	return false
+	return ZipReaderIsPackage(&r.Reader)
 }
 
-func dirIsPackage(dir string) bool {
-	for _, name := range []string{pkgmodel.PackageFileName, toothFileName} {
-		if info, err := os.Stat(filepath.Join(dir, name)); err == nil && !info.IsDir() {
-			return true
-		}
-	}
-	return false
+// ZipReaderIsPackage reports whether an open ZIP archive has lip.toml at its
+// root, recognising entry names as import does (resimport.ArchiveIsLeviMC).
+func ZipReaderIsPackage(r *zip.Reader) bool {
+	return resimport.ArchiveIsLeviMC(r)
+}
+
+// DirIsPackage reports whether a directory has lip.toml at its root.
+func DirIsPackage(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, pkgmodel.PackageFileName))
+	return err == nil && !info.IsDir()
 }
 
 // localPackageArgument is the package argument of a local package: a ZIP
-// archive with a package file at its root, a directory with one, a local
-// package file (a .toml file, read as the lip.toml of a package whose
-// assets are all downloaded), or a tooth.json, which names its directory.
-// The error is an error code.
+// archive (.zip, .mcmod or .mcmodpack) with lip.toml at its root, a
+// directory with one, or a local package file (a .toml file, read as the
+// lip.toml of a package whose assets are all downloaded). A .mcmodpack file
+// must be a modpack (resimport.IsMcmodpack), else the error is
+// ERR_NOT_A_MODPACK. The error is an error code.
 func localPackageArgument(path string) (string, string) {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -67,14 +63,17 @@ func localPackageArgument(path string) (string, string) {
 	}
 	switch {
 	case info.IsDir():
-		if dirIsPackage(abs) {
+		if DirIsPackage(abs) {
 			return abs, ""
 		}
 	case strings.EqualFold(filepath.Ext(abs), ".toml"):
 		return abs, ""
-	case strings.EqualFold(filepath.Base(abs), toothFileName):
-		return filepath.Dir(abs), ""
-	case strings.EqualFold(filepath.Ext(abs), ".zip"):
+	case strings.EqualFold(filepath.Ext(abs), ".mcmodpack"):
+		if ZipIsPackage(abs) && resimport.IsMcmodpack(abs) {
+			return abs, ""
+		}
+		return "", resimport.ErrNotAModpack
+	case strings.EqualFold(filepath.Ext(abs), ".zip"), strings.EqualFold(filepath.Ext(abs), ".mcmod"):
 		if ZipIsPackage(abs) {
 			return abs, ""
 		}
@@ -83,11 +82,23 @@ func localPackageArgument(path string) (string, string) {
 }
 
 // InstallLocalPackage installs a package from the local file system into an
-// instance: a ZIP archive with lip.toml (or tooth.json) at its root, a
-// directory with one, or a .toml package file itself. An explicitly installed
-// package of the same identity is replaced by it.
+// instance: a ZIP archive (.zip, .mcmod or a .mcmodpack modpack) with
+// lip.toml at its root, a directory with one, or a .toml package file
+// itself; or a mod, pack, add-on or world (a .mcmod, .mcpack, .mcaddon,
+// .mcworld or .zip file, or a folder) as its content package of
+// levimc.internal (installLocalContent). An explicitly installed package of
+// the same identity is replaced by it.
 func InstallLocalPackage(ctx context.Context, targetName string, path string) string {
+	return InstallLocalPackageFor(ctx, targetName, "", path)
+}
+
+// InstallLocalPackageFor is InstallLocalPackage whose worlds go to the
+// worlds of player ("" for the player the instance's layout picks).
+func InstallLocalPackageFor(ctx context.Context, targetName, player, path string) string {
 	arg, code := localPackageArgument(path)
+	if isNotAPackage(code) {
+		return installLocalContent(ctx, targetName, player, path)
+	}
 	if code != "" {
 		return code
 	}
@@ -95,6 +106,13 @@ func InstallLocalPackage(ctx context.Context, targetName string, path string) st
 	if code != "" {
 		return code
 	}
+	return installArgument(pkgmgr.WithPlayer(ctx, player), targetName, targetDir, arg)
+}
+
+// installArgument installs a local package argument into the instance
+// targetDir, replacing an explicitly installed package of its identity. The
+// error is an error code.
+func installArgument(ctx context.Context, targetName, targetDir, arg string) string {
 	err := pkgInstallPackages(ctx, targetDir, []string{arg})
 	if err != nil && pkgmgr.IsAlreadyExplicitlyInstalled(err) {
 		err = pkgUpdatePackages(ctx, targetDir, []string{arg})

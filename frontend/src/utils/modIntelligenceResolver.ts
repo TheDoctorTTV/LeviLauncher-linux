@@ -1,16 +1,19 @@
 import * as types from "bindings/github.com/liteldev/LeviLauncher/internal/types/models";
 import {
   compareSemverLike,
+  isGameVersionCompatible,
+  gamesIncludeVersion,
   isLeviLaminaVersionCompatible,
   type PackageBasicInfo,
   type PackageFileInfo,
   type PackageSelfVariantRelation,
 } from "@/utils/content";
+import { foldVariantName } from "@/utils/modCatalog";
 import { compareVersions } from "@/utils/version";
 
 const LEVILAMINA_NORMALIZED = "levilamina";
 
-type MappingKind = "none" | "name" | "self_variant";
+type MappingKind = "none" | "name" | "self_variant" | "install";
 
 export type ModPackageState = {
   sourceType: "none" | "ambiguous" | "unique" | "levilamina";
@@ -55,6 +58,26 @@ export type PackageInstallState = {
   explicitInstalled: boolean;
   installedVersion: string;
   error: string;
+  /**
+   * The package id the package manager recorded (install records only; "" in
+   * states built without one).
+   */
+  identifier?: string;
+  /**
+   * The mod folders the workspace records as the package's files
+   * ("mods/<folder>/..."), when the package manager reports them.
+   */
+  folders?: string[];
+};
+
+/**
+ * A package the install records give a mod folder to. The display name is
+ * filled from the catalogue when the package is listed there.
+ */
+export type InstalledPackageFolderBinding = {
+  identifier: string;
+  identifierKey: string;
+  packageName: string;
 };
 
 type PackageAliasCandidate = {
@@ -319,14 +342,109 @@ export const resolveCompatibleLLVersions = (args: {
 };
 
 /**
+ * The game version and LeviLamina version of a new instance on which a
+ * release runs, as the package manager sets up the game (and the loader) of
+ * a pack from its game dependency. With the LeviLamina ranges `llRanges`:
+ * the first pair found by searching the LeviLamina versions of
+ * `gameToLLVersions` that satisfy them, stable ones first and then newest
+ * first, and taking for each the newest game version the DB lists it for
+ * that satisfies `gameRanges` (the ranges of its dependencies on the client
+ * game, none: any) among `availableGames` (every game version when null);
+ * mirrors modindex.SetupTarget. With `gameRanges` alone: the newest of
+ * `availableGames` (else of the DB's game versions) that satisfies them, and
+ * `llVersion` "", as the release needs no LeviLamina; mirrors
+ * modindex.GameSetupTarget. null when there is none.
+ */
+export const pickSetupTarget = (args: {
+  llRanges: string[];
+  gameRanges?: string[];
+  gameToLLVersions: Record<string, string[]> | null | undefined;
+  availableGames?: string[] | null;
+}): { gameVersion: string; llVersion: string } | null => {
+  const ranges = (args.llRanges || [])
+    .map((item) => String(item || "").trim())
+    .filter(Boolean);
+  const gameRanges = (args.gameRanges || [])
+    .map((item) => String(item || "").trim())
+    .filter(Boolean);
+  const db = args.gameToLLVersions || {};
+  const satisfiesGameRanges = (game: string) =>
+    gameRanges.length === 0 || isGameVersionCompatible(game, gameRanges);
+  const available = args.availableGames
+    ? args.availableGames
+        .map((game) => String(game || "").trim().replace(/^v/i, ""))
+        .filter(Boolean)
+    : null;
+  if (ranges.length === 0) {
+    if (gameRanges.length === 0) return null;
+    const candidates = (available || Object.keys(db).map((game) => game.trim()))
+      .filter(Boolean)
+      .sort((a, b) => compareVersions(b, a));
+    const gameVersion = candidates.find((game) => satisfiesGameRanges(game));
+    return gameVersion ? { gameVersion, llVersion: "" } : null;
+  }
+  const games = Object.keys(db)
+    .map((game) => game.trim())
+    .filter(Boolean)
+    .filter(satisfiesGameRanges)
+    .sort((a, b) => compareVersions(b, a));
+  // "1.21.50.7" is the build "1.21.50.07".
+  const isAvailable = (game: string) =>
+    !available || available.some((item) => compareVersions(item, game) === 0);
+  const loaders: string[] = [];
+  for (const game of games) {
+    for (const raw of db[game] || []) {
+      const ll = String(raw || "").trim();
+      if (ll && !loaders.includes(ll) && isLeviLaminaVersionCompatible(ll, ranges)) {
+        loaders.push(ll);
+      }
+    }
+  }
+  loaders.sort((a, b) => {
+    const stableA = isStableVersion(a);
+    const stableB = isStableVersion(b);
+    if (stableA !== stableB) return stableA ? -1 : 1;
+    return compareModVersions(b, a);
+  });
+  for (const llVersion of loaders) {
+    for (const gameVersion of games) {
+      if (!isAvailable(gameVersion)) continue;
+      if ((db[gameVersion] || []).some((ll) => String(ll || "").trim() === llVersion)) {
+        return { gameVersion, llVersion };
+      }
+    }
+  }
+  return null;
+};
+
+/**
  * Whether a release can run on the instance. `compatibleLLVersions` are the
  * LeviLamina versions the instance can run (null when unknown, then every
  * release counts); a release that depends on no LeviLamina range runs on any.
+ * `gameVersion` is the instance's game version, which must satisfy the
+ * release's dependencies on the client game ("" when unknown: any does).
  */
 const isFileCompatible = (
-  file: Pick<PackageFileInfo, "llDependencyRanges">,
+  file: Pick<PackageFileInfo, "llDependencyRanges" | "gameDependencyRanges" | "games">,
   compatibleLLVersions: string[] | null,
+  gameVersion = "",
 ): boolean => {
+  // The catalogue's games, worked out along every dependency, decide the
+  // game; the LeviLamina ranges are still checked.
+  if (gameVersion && file.games?.length && !gamesIncludeVersion(file.games, gameVersion)) {
+    return false;
+  }
+  const gameRanges = Array.isArray(file.gameDependencyRanges)
+    ? file.gameDependencyRanges
+    : [];
+  if (
+    gameVersion &&
+    !file.games?.length &&
+    gameRanges.length > 0 &&
+    !isGameVersionCompatible(gameVersion, gameRanges)
+  ) {
+    return false;
+  }
   if (!compatibleLLVersions) return true;
   const ranges = Array.isArray(file.llDependencyRanges)
     ? file.llDependencyRanges
@@ -348,10 +466,11 @@ export const pickTargetVersion = (
   pkg: Pick<PackageBasicInfo, "versions" | "files"> | null | undefined,
   installedVersion: string,
   compatibleLLVersions: string[] | null,
+  gameVersion = "",
 ): string => {
   const files: Pick<
     PackageFileInfo,
-    "version" | "prerelease" | "llDependencyRanges"
+    "version" | "prerelease" | "llDependencyRanges" | "gameDependencyRanges"
   >[] =
     Array.isArray(pkg?.files) && pkg.files.length > 0
       ? pkg.files
@@ -363,12 +482,15 @@ export const pickTargetVersion = (
   const compatible = files
     .map((file) => ({
       version: String(file?.version || "").trim(),
-      prerelease: Boolean(file?.prerelease),
+      // A pre-release is a version with a "-" (the catalogue's rule).
+      prerelease: !isStableVersion(String(file?.version || "")),
       llDependencyRanges: file?.llDependencyRanges || [],
+      gameDependencyRanges: file?.gameDependencyRanges || [],
     }))
     .filter(
       (file) =>
-        Boolean(file.version) && isFileCompatible(file, compatibleLLVersions),
+        Boolean(file.version) &&
+        isFileCompatible(file, compatibleLLVersions, gameVersion),
     )
     .sort((a, b) => compareModVersions(b.version, a.version));
   if (compatible.length === 0) return "";
@@ -437,11 +559,22 @@ export const parsePackageInstallState = (
     };
   }
   const record = value as Record<string, unknown>;
+  const folders = Array.isArray(record.folders)
+    ? Array.from(
+        new Set(
+          record.folders
+            .map((folder) => String(folder ?? "").trim())
+            .filter(Boolean),
+        ),
+      )
+    : [];
   return {
     installed: Boolean(record.installed),
     explicitInstalled: Boolean(record.explicitInstalled),
     installedVersion: String(record.installedVersion ?? "").trim(),
     error: String(record.error ?? "").trim(),
+    identifier: String(record.identifier ?? "").trim(),
+    folders,
   };
 };
 
@@ -480,6 +613,36 @@ export const buildSelfVariantCandidates = (
   return Array.from(dedup.values());
 };
 
+/**
+ * Maps the mod folders the package manager records to the package that owns
+ * them, keyed by folder in lower case. The install record is authoritative: a
+ * package's display name need not match its mods' manifest names (TACZ
+ * Bedrock installs the "tacz" folder), while the heuristics below only know a
+ * package through its catalogue name.
+ */
+export const buildInstalledPackageFolders = (
+  states: Iterable<PackageInstallState>,
+): Map<string, InstalledPackageFolderBinding> => {
+  const map = new Map<string, InstalledPackageFolderBinding>();
+  for (const state of states) {
+    if (!state?.installed) continue;
+    const identifier = String(state.identifier || "").trim();
+    if (!identifier) continue;
+    const folders = Array.isArray(state.folders) ? state.folders : [];
+    for (const raw of folders) {
+      const folder = String(raw || "").trim();
+      const key = folder.toLowerCase();
+      if (!key || map.has(key)) continue;
+      map.set(key, {
+        identifier,
+        identifierKey: normalizeIdentifier(identifier),
+        packageName: identifier,
+      });
+    }
+  }
+  return map;
+};
+
 export const buildModPackageStateByFolder = (args: {
   modsInfo: types.ModInfo[];
   pkgSourceLoaded: boolean;
@@ -487,10 +650,21 @@ export const buildModPackageStateByFolder = (args: {
   pkgPackagesByName: Record<string, PackageBasicInfo[]>;
   pkgPackageByIdentifier: Record<string, PackageBasicInfo>;
   /**
+   * The mod folders the install records give each package. A folder recorded
+   * by a package belongs to it whatever the mod's manifest or the package
+   * name; the name heuristics only handle workspaces without install records.
+   */
+  installedPackageFolders?: Map<string, InstalledPackageFolderBinding>;
+  /**
    * The LeviLamina versions the instance can run; only releases compatible
    * with one of them are offered. Null or omitted when unknown.
    */
   compatibleLLVersions?: string[] | null;
+  /**
+   * The instance's game version; only releases whose dependencies on the
+   * client game it satisfies are offered. "" or omitted when unknown.
+   */
+  gameVersion?: string;
 }): Map<string, ModPackageState> => {
   const map = new Map<string, ModPackageState>();
   const {
@@ -499,8 +673,10 @@ export const buildModPackageStateByFolder = (args: {
     selfVariantCandidates,
     pkgPackagesByName,
     pkgPackageByIdentifier,
+    installedPackageFolders,
   } = args;
   const compatibleLLVersions = args.compatibleLLVersions ?? null;
+  const gameVersion = String(args.gameVersion || "").trim();
 
   const selfVariantCandidatesByAlias = new Map<string, PackageAliasCandidate[]>();
   for (const candidate of selfVariantCandidates) {
@@ -529,6 +705,46 @@ export const buildModPackageStateByFolder = (args: {
 
     if (!pkgSourceLoaded) {
       map.set(folder, buildDefaultModPackageState());
+      continue;
+    }
+
+    // The install record is authoritative: the package manager writes the
+    // files of the package's mods under mods/<folder>/.
+    const installedPackage = installedPackageFolders?.get(
+      folder.trim().toLowerCase(),
+    );
+    if (installedPackage) {
+      const matchedPackage =
+        pkgPackageByIdentifier[
+          normalizeIdentifierLookupKey(
+            installedPackage.identifierKey || installedPackage.identifier,
+          )
+        ];
+      const targetVersion = pickTargetVersion(
+        matchedPackage,
+        mod.version || "",
+        compatibleLLVersions,
+        gameVersion,
+      );
+      const canUpdate = isNewerVersion(targetVersion, mod.version || "");
+      const identifier = String(
+        matchedPackage?.identifier || installedPackage.identifier,
+      ).trim();
+      const identifierKey = normalizeIdentifier(identifier);
+
+      map.set(folder, {
+        sourceType: "unique",
+        identifier,
+        identifierKey,
+        targetVersion,
+        canUpdate,
+        packageName:
+          String(matchedPackage?.name || "").trim() ||
+          installedPackage.packageName ||
+          identifier,
+        mappingKind: "install",
+        matchedAlias: "",
+      });
       continue;
     }
 
@@ -585,6 +801,7 @@ export const buildModPackageStateByFolder = (args: {
         matchedPackage,
         mod.version || "",
         compatibleLLVersions,
+        gameVersion,
       );
       const canUpdate = isNewerVersion(targetVersion, mod.version || "");
       const resolvedIdentifier = String(
@@ -637,6 +854,7 @@ export const buildModPackageStateByFolder = (args: {
       matched,
       mod.version || "",
       compatibleLLVersions,
+      gameVersion,
     );
     const canUpdate = isNewerVersion(targetVersion, mod.version || "");
     const resolvedIdentifier = String(matched.identifier || "").trim();
@@ -754,10 +972,12 @@ export const buildListItems = (args: {
     current.hasSelfVariantMapping =
       current.hasSelfVariantMapping || state.mappingKind === "self_variant";
 
+    // a legacy client variant's alias (`client_lua`) is shown as the variant
+    // it is folded into (`lua`; `client` is the default one, so the mod's name)
     const childLabel =
-      state.mappingKind === "self_variant" && state.matchedAlias
-        ? state.matchedAlias
-        : normalizeName(mod.name || "") || normalizeName(folder);
+      (state.mappingKind === "self_variant" && state.matchedAlias
+        ? foldVariantName(state.matchedAlias)
+        : "") || normalizeName(mod.name || "") || normalizeName(folder);
     if (childLabel) current.childLabels.push(childLabel);
   }
 

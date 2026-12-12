@@ -7,65 +7,42 @@ import {
   Label,
   ListBox,
   Select,
-  Skeleton,
   TextField,
 } from "@heroui/react";
 
 import React, { useEffect, useState, useMemo } from "react";
 
 import { PageHeader } from "@/components/PageHeader";
-import { Link } from "react-router-dom";
+import { Browser } from "@wailsio/runtime";
+import { ResourceIcon } from "@/components/resource/ResourceIcon";
+import {
+  RESOURCE_TAG_CHIP_CLASS,
+  ResourceListCard,
+  ResourceListSkeleton,
+} from "@/components/resource/ResourceListCard";
 import { useTranslation } from "react-i18next";
 import { PageContainer } from "@/components/PageContainer";
 import { LAYOUT } from "@/constants/layout";
 import { COMPONENT_STYLES } from "@/constants/componentStyles";
 import { routeTo } from "@/constants/routes";
 import { cn } from "@/utils/cn";
-import {
-  formatNumber,
-  formatDateStr,
-  formatFileSize,
-  sortGameVersions,
-} from "@/utils/formatting";
+import { marketStats } from "@/components/resource/ResourceItemCard";
 import {
   GetCurseForgeGameVersions,
   SearchCurseForgeMods,
   GetCurseForgeCategories,
 } from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
-import { ModData } from "bindings/github.com/liteldev/LeviLauncher/internal/curseforge/client/types";
 import { useCurseForge } from "@/utils/CurseForgeContext";
-import {
-  LuSearch,
-  LuDownload,
-  LuClock,
-  LuCalendar,
-  LuFileDigit,
-  LuGamepad2,
-} from "react-icons/lu";
+import { LuSearch } from "react-icons/lu";
 import { motion } from "framer-motion";
 
+import { AdaptiveSelectPopover } from "@/components/AdaptivePopover";
+import {
+  CURSEFORGE_JAVA_GAME_ID,
+  CURSEFORGE_SHADERS_CLASS_ID,
+} from "@/utils/curseForgeShaders";
 const CURSEFORGE_GAME_ID = "78022";
 
-const getLatestSupportedVersion = (mod: ModData) => {
-  const versions = new Set<string>();
-
-  mod.latestFilesIndexes?.forEach((idx) => {
-    if (idx.gameVersion) versions.add(idx.gameVersion);
-  });
-
-  mod.latestFiles?.forEach((file) => {
-    file.gameVersions?.forEach((v) => {
-      if (v && /^\d/.test(v)) {
-        versions.add(v);
-      }
-    });
-  });
-
-  if (versions.size === 0) return "-";
-
-  const sorted = sortGameVersions(Array.from(versions));
-  return sorted[0];
-};
 
 export const CurseForgePage: React.FC = () => {
   const { t } = useTranslation();
@@ -107,11 +84,21 @@ export const CurseForgePage: React.FC = () => {
   const lastScrollTopRef = React.useRef(0);
   const searchSeqRef = React.useRef(0);
 
+  // The shader class is of another game (Java Edition), shown last.
+  const isShaders = selectedClass === CURSEFORGE_SHADERS_CLASS_ID;
+  const classLabel = (c: { id: number; name: string }) =>
+    c.id === CURSEFORGE_SHADERS_CLASS_ID ? t("curseforge.shaders_class") : c.name;
   const classes = useMemo(() => {
     return allCategories
       .filter((c) => c.isClass)
-      .sort((a, b) => a.displayIndex - b.displayIndex);
-  }, [allCategories]);
+      .sort(
+        (a, b) =>
+          Number(a.id === CURSEFORGE_SHADERS_CLASS_ID) -
+            Number(b.id === CURSEFORGE_SHADERS_CLASS_ID) ||
+          a.displayIndex - b.displayIndex,
+      )
+      .map((c) => ({ ...c, name: classLabel(c) }));
+  }, [allCategories, t]);
 
   const categories = useMemo(() => {
     if (!selectedClass) return [];
@@ -121,33 +108,16 @@ export const CurseForgePage: React.FC = () => {
   }, [allCategories, selectedClass]);
   const pageSize = 20;
 
+  // CurseForge's sort fields, labelled in the UI language.
   const sortOptions = [
-    { value: 1, label: "Featured" },
-    { value: 2, label: "Popularity" },
-    { value: 3, label: "Last Updated" },
-    { value: 10, label: "Creation Date" },
-    { value: 6, label: "Total Downloads" },
+    { value: 1, label: t("curseforge.sort.featured") },
+    { value: 2, label: t("curseforge.sort.popularity") },
+    { value: 3, label: t("curseforge.sort.last_updated") },
+    { value: 10, label: t("curseforge.sort.creation_date") },
+    { value: 6, label: t("curseforge.sort.total_downloads") },
   ];
 
-  const renderSkeletons = () => {
-    return Array(5)
-      .fill(0)
-      .map((_, index) => (
-        <div key={index} className="w-full flex items-center gap-3 p-3">
-          <div>
-            <Skeleton className="flex rounded-lg w-20 h-20 sm:w-24 sm:h-24" />
-          </div>
-          <div className="w-full flex flex-col gap-2">
-            <Skeleton className="h-3 w-3/5 rounded-lg" />
-            <Skeleton className="h-3 w-4/5 rounded-lg" />
-            <div className="flex gap-2 pt-2">
-              <Skeleton className="h-2 w-1/4 rounded-lg" />
-              <Skeleton className="h-2 w-1/4 rounded-lg" />
-            </div>
-          </div>
-        </div>
-      ));
-  };
+
 
   useEffect(() => {
     if (!initialLoaded) {
@@ -329,9 +299,14 @@ export const CurseForgePage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const [versions, cats] = await Promise.all([
+      const [versions, cats, shaderCats] = await Promise.all([
         GetCurseForgeGameVersions(CURSEFORGE_GAME_ID),
         GetCurseForgeCategories(CURSEFORGE_GAME_ID),
+        // The shader class and its categories; the market works without them.
+        GetCurseForgeCategories(CURSEFORGE_JAVA_GAME_ID).catch((e) => {
+          console.warn("Failed to load the shader categories", e);
+          return [];
+        }),
       ]);
 
       if (versions && versions.length > 0) {
@@ -339,7 +314,14 @@ export const CurseForgePage: React.FC = () => {
       }
 
       if (cats && cats.length > 0) {
-        setAllCategories(cats);
+        setAllCategories([
+          ...cats,
+          ...(shaderCats || []).filter(
+            (c) =>
+              c.id === CURSEFORGE_SHADERS_CLASS_ID ||
+              c.classId === CURSEFORGE_SHADERS_CLASS_ID,
+          ),
+        ]);
         setSelectedClass(0);
       }
     } catch (error) {
@@ -357,9 +339,11 @@ export const CurseForgePage: React.FC = () => {
       setLoading(true);
       setError(null);
       const index = (currentPage - 1) * pageSize;
+      // Shader packs are of Java Edition, whose game versions are not the
+      // Bedrock ones selectable here.
       const response = await SearchCurseForgeMods(
-        CURSEFORGE_GAME_ID,
-        selectedMinecraftVersion,
+        isShaders ? CURSEFORGE_JAVA_GAME_ID : CURSEFORGE_GAME_ID,
+        isShaders ? "" : selectedMinecraftVersion,
         selectedClass,
         selectedCategories,
         query,
@@ -463,6 +447,7 @@ export const CurseForgePage: React.FC = () => {
             <div data-testid="catalog-filters" className={LAYOUT.CATALOG.FILTERS}>
               <Select
                 placeholder={t("curseforge.select_version")}
+                isDisabled={isShaders}
                 value={Array.from([selectedMinecraftVersion])[0] ?? null}
                 onChange={(keys) => {
                   const value = keys as string;
@@ -480,7 +465,7 @@ export const CurseForgePage: React.FC = () => {
                   <Select.Value />
                   <Select.Indicator />
                 </Select.Trigger>
-                <Select.Popover
+                <AdaptiveSelectPopover
                   className={COMPONENT_STYLES.select.popoverContent}
                 >
                   <ListBox
@@ -504,7 +489,7 @@ export const CurseForgePage: React.FC = () => {
                       </ListBox.Item>
                     )}
                   </ListBox>
-                </Select.Popover>
+                </AdaptiveSelectPopover>
               </Select>
 
               <Select
@@ -531,7 +516,7 @@ export const CurseForgePage: React.FC = () => {
                   <Select.Value />
                   <Select.Indicator />
                 </Select.Trigger>
-                <Select.Popover
+                <AdaptiveSelectPopover
                   className={COMPONENT_STYLES.select.popoverContent}
                 >
                   <ListBox
@@ -552,7 +537,7 @@ export const CurseForgePage: React.FC = () => {
                       </ListBox.Item>
                     )}
                   </ListBox>
-                </Select.Popover>
+                </AdaptiveSelectPopover>
               </Select>
 
               <Select
@@ -578,7 +563,7 @@ export const CurseForgePage: React.FC = () => {
                   <Select.Value />
                   <Select.Indicator />
                 </Select.Trigger>
-                <Select.Popover
+                <AdaptiveSelectPopover
                   className={COMPONENT_STYLES.select.popoverContent}
                 >
                   <ListBox className={COMPONENT_STYLES.select.listbox}>
@@ -593,7 +578,7 @@ export const CurseForgePage: React.FC = () => {
                       </ListBox.Item>
                     ))}
                   </ListBox>
-                </Select.Popover>
+                </AdaptiveSelectPopover>
               </Select>
 
               <Select
@@ -618,7 +603,7 @@ export const CurseForgePage: React.FC = () => {
                   <Select.Value />
                   <Select.Indicator />
                 </Select.Trigger>
-                <Select.Popover
+                <AdaptiveSelectPopover
                   className={COMPONENT_STYLES.select.popoverContent}
                 >
                   <ListBox
@@ -636,7 +621,7 @@ export const CurseForgePage: React.FC = () => {
                       </ListBox.Item>
                     )}
                   </ListBox>
-                </Select.Popover>
+                </AdaptiveSelectPopover>
               </Select>
             </div>
           </Card.Content>
@@ -645,12 +630,12 @@ export const CurseForgePage: React.FC = () => {
 
       <motion.div
         data-material-motion
-        className="flex-1 min-h-0 flex flex-col"
+        className="flex-1 min-h-0 flex flex-col [@media(max-height:560px)]:flex-none"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.1 }}
       >
-        <Card className={cn("flex-1 min-h-0 overflow-hidden", LAYOUT.GLASS_CARD.BASE)}>
+        <Card className={cn(LAYOUT.CATALOG.RESULTS_CARD, LAYOUT.GLASS_CARD.BASE)}>
           <Card.Content className={LAYOUT.CATALOG.RESULTS_BODY}>
             <div
               ref={scrollContainerRef}
@@ -680,120 +665,58 @@ export const CurseForgePage: React.FC = () => {
                   </Button>
                 </div>
               ) : loading || !hasSearched ? (
-                <div className="flex flex-col gap-3">{renderSkeletons()}</div>
+                <div className="flex flex-col gap-3"><ResourceListSkeleton /></div>
               ) : mods.length === 0 ? (
                 <div className="flex items-center justify-center h-full text-muted dark:text-zinc-400">
-                  <p>{t("curseforge.no_results")}</p>
+                  <p>{t("catalog.no_results")}</p>
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
-                  {mods.map((mod) => (
-                    <motion.div
-                      key={mod.id}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <Link
-                        className="w-full p-4 bg-surface/50 dark:bg-surface/5 hover:bg-surface-secondary/50 dark:hover:bg-surface/10 transition-all cursor-pointer rounded-2xl flex gap-4 group shadow-sm hover:shadow-md border border-border dark:border-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  {mods.map((mod) => {
+                    const classCat = allCategories.find((c) => c.id === mod.classId);
+                    const author = mod.authors?.[0];
+                    return (
+                      <ResourceListCard
+                        key={mod.id}
                         to={routeTo.curseForgeMod(mod.id)}
-                        aria-label={t("audit.mods.view_details", { name: mod.name })}
-                        onClick={saveScrollPosition}
-                      >
-                        <div className="shrink-0">
-                          <img
-                            src={mod.logo?.thumbnailUrl || mod.logo?.url || ""}
+                        onLinkClick={saveScrollPosition}
+                        ariaLabel={t("audit.mods.view_details", { name: mod.name })}
+                        icon={
+                          <ResourceIcon
+                            srcs={[mod.logo?.thumbnailUrl, mod.logo?.url]}
                             alt={mod.name}
-                            className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover bg-surface-tertiary shadow-sm"
-                            loading="lazy"
                           />
-                        </div>
-
-                        <div className="flex flex-col flex-1 min-w-0 gap-1">
-                          <div className="flex items-baseline gap-2 truncate">
-                            <h3 className="text-base sm:text-lg font-bold text-foreground truncate">
-                              {mod.name}
-                            </h3>
-                            <span className="text-xs sm:text-sm text-muted dark:text-zinc-400 truncate">
-                              |{" "}
-                              {t("curseforge.by_author", {
-                                author: mod.authors?.[0]?.name || "Unknown",
-                              })}
-                            </span>
-                          </div>
-
-                          <p className="text-xs sm:text-sm text-muted dark:text-zinc-400 line-clamp-2 w-full">
-                            {mod.summary || t("curseforge.no_description")}
-                          </p>
-
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted mt-1">
-                            <div
-                              className="flex items-center gap-1"
-                              title={t("curseforge.downloads")}
-                            >
-                              <LuDownload />
-                              <span>{formatNumber(mod.downloadCount)}</span>
-                            </div>
-                            <div
-                              className="flex items-center gap-1"
-                              title={t("curseforge.updated")}
-                            >
-                              <LuClock />
-                              <span>{formatDateStr(mod.dateModified)}</span>
-                            </div>
-                            <div
-                              className="flex items-center gap-1"
-                              title={t("curseforge.created")}
-                            >
-                              <LuCalendar />
-                              <span>{formatDateStr(mod.dateCreated)}</span>
-                            </div>
-                            <div
-                              className="flex items-center gap-1"
-                              title={t("curseforge.size")}
-                            >
-                              <LuFileDigit />
-                              <span>
-                                {formatFileSize(
-                                  mod.latestFiles?.[0]?.fileLength,
-                                )}
-                              </span>
-                            </div>
-                            <div
-                              className="flex items-center gap-1"
-                              title={t("curseforge.game_version")}
-                            >
-                              <LuGamepad2 />
-                              <span>
-                                {selectedMinecraftVersion ||
-                                  getLatestSupportedVersion(mod)}
-                              </span>
-                            </div>
-                          </div>
-
+                        }
+                        title={mod.name}
+                        author={{
+                          label: t("curseforge.by_author", {
+                            author: author?.name || t("common.unknown"),
+                          }),
+                          title: author?.url || undefined,
+                          onOpen: author?.url
+                            ? () => void Browser.OpenURL(author.url)
+                            : undefined,
+                        }}
+                        description={mod.summary || t("catalog.no_description")}
+                        stats={marketStats(t, {
+                          downloads: mod.downloadCount,
+                          updated: mod.dateModified,
+                        })}
+                        tags={
                           <div className="flex flex-wrap gap-1 mt-2">
-                            {(() => {
-                              const classCat = allCategories.find(
-                                (c) => c.id === mod.classId,
-                              );
-                              if (classCat) {
-                                return (
-                                  <Chip
-                                    key={`class-${classCat.id}`}
-                                    size="sm"
-                                    variant="soft"
-                                    className={cn(
-                                      "rounded-sm",
-                                      "h-5 text-[10px] bg-accent/10 text-accent font-medium",
-                                    )}
-                                  >
-                                    <Chip.Label>{classCat.name}</Chip.Label>
-                                  </Chip>
-                                );
-                              }
-                              return null;
-                            })()}
-
+                            {classCat ? (
+                              <Chip
+                                key={`class-${classCat.id}`}
+                                size="sm"
+                                variant="soft"
+                                className={cn(
+                                  "rounded-sm",
+                                  "h-5 text-[10px] bg-accent/10 text-accent font-medium",
+                                )}
+                              >
+                                <Chip.Label>{classLabel(classCat)}</Chip.Label>
+                              </Chip>
+                            ) : null}
                             {mod.categories
                               ?.filter((cat) => cat.id !== mod.classId)
                               .map((cat) => (
@@ -801,19 +724,16 @@ export const CurseForgePage: React.FC = () => {
                                   key={cat.id}
                                   size="sm"
                                   variant="soft"
-                                  className={cn(
-                                    "rounded-sm",
-                                    "h-5 text-[10px] bg-surface-secondary text-muted dark:text-zinc-400 group-hover:bg-surface-tertiary dark:group-hover:bg-surface-tertiary transition-colors",
-                                  )}
+                                  className={cn("rounded-sm", RESOURCE_TAG_CHIP_CLASS)}
                                 >
                                   <Chip.Label>{cat.name}</Chip.Label>
                                 </Chip>
                               ))}
                           </div>
-                        </div>
-                      </Link>
-                    </motion.div>
-                  ))}
+                        }
+                      />
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -3,11 +3,11 @@ import { PagePagination } from "@/components/PagePagination";
 import {
   Button,
   Card,
+  Chip,
   InputGroup,
   Label,
   ListBox,
   Select,
-  Skeleton,
   TextField,
 } from "@heroui/react";
 
@@ -27,9 +27,15 @@ import {
   type ModCatalogFilterState,
 } from "@/components/ModCatalogFilters";
 import { ModTagChips } from "@/components/ModTagChips";
-import { Link, useSearchParams } from "react-router-dom";
+import { ResourceIcon } from "@/components/resource/ResourceIcon";
+import { marketStats } from "@/components/resource/ResourceItemCard";
+import {
+  RESOURCE_TAG_CHIP_CLASS,
+  ResourceListCard,
+  ResourceListSkeleton,
+} from "@/components/resource/ResourceListCard";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { getIntlLocale } from "@/utils/intlLocale";
 import { PageContainer } from "@/components/PageContainer";
 import { LAYOUT } from "@/constants/layout";
 import { COMPONENT_STYLES } from "@/constants/componentStyles";
@@ -45,6 +51,8 @@ import {
 } from "@/utils/content";
 import {
   catalogGameVersion,
+  categoryValues,
+  categoriesOf,
   DEFAULT_QUERY_STATE,
   EMPTY_FACET,
   facetOptions,
@@ -60,9 +68,6 @@ import {
 } from "@/utils/modCatalog";
 import {
   LuSearch,
-  LuDownload,
-  LuClock,
-  LuStar,
   LuBookOpen,
   LuExternalLink,
   LuFilter,
@@ -78,12 +83,13 @@ import {
 } from "bindings/github.com/liteldev/LeviLauncher/internal/app/versionservice";
 import { routeTo } from "@/constants/routes";
 
+import { AdaptiveSelectPopover } from "@/components/AdaptivePopover";
 const PAGE_SIZE = 20;
 const ALL_GAME_VERSION = "__all_game__";
 const ALL_LL_VERSION = "__all_ll__";
-/** The LeviMC guide to writing lip.toml. */
+/** LeviMC's tutorial on publishing a mod (writing lip.toml, releasing it). */
 const PKG_DEVELOPER_GUIDE_URL =
-  "https://levimc.org/lip/guides/creating_packages.html";
+  "https://levimc.org/tutorials/develop/publish-a-package/";
 const HIDDEN_CATALOG_PACKAGES = new Set([
   "levilamina",
   "levilamina-loc",
@@ -91,6 +97,7 @@ const HIDDEN_CATALOG_PACKAGES = new Set([
 ]);
 
 const EMPTY_FILTERS: ModCatalogFilterState = {
+  category: [],
   tags: EMPTY_FACET,
   license: [],
   dep: [],
@@ -110,8 +117,9 @@ const uniqueAnyCase = (values: string[]) =>
     (v, i, all) => all.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === i,
   );
 
-/** The filters a link to the page sets (`/mods-catalog?author=LiteLDev`, `?tags=economy,-tp`, `?license=permissive`, `?dep=...`). */
+/** The filters a link to the page sets (`/mods-catalog?author=LiteLDev`, `?category=modpack`, `?tags=economy,-tp`, `?license=permissive`, `?dep=...`). */
 const filtersFromParams = (params: URLSearchParams): ModCatalogFilterState => ({
+  category: categoryValues(listParam(params, "category")),
   tags: tagFacet(listParam(params, "tags")),
   license: licenseFilterValues(listParam(params, "license")),
   dep: uniqueAnyCase(listParam(params, "dep")),
@@ -472,6 +480,7 @@ const ModCatalogPage: React.FC = () => {
         {
           ...DEFAULT_QUERY_STATE,
           q: query,
+          category: filters.category,
           gv:
             selectedGameVersion === ALL_GAME_VERSION ? [] : [selectedGameVersion],
           tags: filters.tags,
@@ -515,31 +524,6 @@ const ModCatalogPage: React.FC = () => {
   const handleFiltersChange = (next: ModCatalogFilterState) => {
     setFilters(next);
     setPage(1);
-  };
-
-  const renderSkeletons = () => {
-    return Array(5)
-      .fill(0)
-      .map((_, index) => (
-        <div key={index} className="w-full flex items-center gap-3 p-3">
-          <div>
-            <Skeleton className="flex rounded-lg w-20 h-20 sm:w-24 sm:h-24" />
-          </div>
-          <div className="w-full flex flex-col gap-2">
-            <Skeleton className="h-3 w-3/5 rounded-lg" />
-            <Skeleton className="h-3 w-4/5 rounded-lg" />
-            <div className="flex gap-2 pt-2">
-              <Skeleton className="h-2 w-1/4 rounded-lg" />
-              <Skeleton className="h-2 w-1/4 rounded-lg" />
-            </div>
-          </div>
-        </div>
-      ));
-  };
-
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return "-";
-    return new Date(dateStr).toLocaleDateString(getIntlLocale());
   };
 
   return (
@@ -639,7 +623,7 @@ const ModCatalogPage: React.FC = () => {
                   <Select.Value />
                   <Select.Indicator />
                 </Select.Trigger>
-                <Select.Popover
+                <AdaptiveSelectPopover
                   className={COMPONENT_STYLES.select.popoverContent}
                 >
                   <ListBox
@@ -666,7 +650,7 @@ const ModCatalogPage: React.FC = () => {
                       </ListBox.Item>
                     )}
                   </ListBox>
-                </Select.Popover>
+                </AdaptiveSelectPopover>
               </Select>
 
               <Select
@@ -689,7 +673,7 @@ const ModCatalogPage: React.FC = () => {
                   <Select.Value />
                   <Select.Indicator />
                 </Select.Trigger>
-                <Select.Popover
+                <AdaptiveSelectPopover
                   className={COMPONENT_STYLES.select.popoverContent}
                 >
                   <ListBox
@@ -713,7 +697,7 @@ const ModCatalogPage: React.FC = () => {
                       </ListBox.Item>
                     )}
                   </ListBox>
-                </Select.Popover>
+                </AdaptiveSelectPopover>
               </Select>
 
               <Select
@@ -735,7 +719,7 @@ const ModCatalogPage: React.FC = () => {
                   <Select.Value />
                   <Select.Indicator />
                 </Select.Trigger>
-                <Select.Popover
+                <AdaptiveSelectPopover
                   className={COMPONENT_STYLES.select.popoverContent}
                 >
                   <ListBox className={COMPONENT_STYLES.select.listbox}>
@@ -750,7 +734,7 @@ const ModCatalogPage: React.FC = () => {
                       </ListBox.Item>
                     ))}
                   </ListBox>
-                </Select.Popover>
+                </AdaptiveSelectPopover>
               </Select>
 
               <div className="flex min-w-0 flex-col justify-end gap-1">
@@ -819,12 +803,12 @@ const ModCatalogPage: React.FC = () => {
 
       <motion.div
         data-material-motion
-        className="flex-1 min-h-0 flex flex-col"
+        className="flex-1 min-h-0 flex flex-col [@media(max-height:560px)]:flex-none"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.1 }}
       >
-        <Card className={cn("flex-1 min-h-0 overflow-hidden", LAYOUT.GLASS_CARD.BASE)}>
+        <Card className={cn(LAYOUT.CATALOG.RESULTS_CARD, LAYOUT.GLASS_CARD.BASE)}>
           <Card.Content className={LAYOUT.CATALOG.RESULTS_BODY}>
             <div
               ref={scrollContainerRef}
@@ -832,7 +816,7 @@ const ModCatalogPage: React.FC = () => {
               className={LAYOUT.CATALOG.RESULTS_SCROLL}
             >
               {loading ? (
-                <div className="flex flex-col gap-3">{renderSkeletons()}</div>
+                <div className="flex flex-col gap-3"><ResourceListSkeleton /></div>
               ) : error && currentPageItems.length === 0 ? (
                 <div className="flex flex-col gap-3 items-center justify-center h-full text-muted">
                   <p>{t("audit.mods.catalog_load_failed")}</p>
@@ -845,99 +829,60 @@ const ModCatalogPage: React.FC = () => {
                 </div>
               ) : currentPageItems.length === 0 ? (
                 <div className="flex items-center justify-center h-full text-muted dark:text-zinc-400">
-                  <p>{t("common.no_results")}</p>
+                  <p>{t("catalog.no_results")}</p>
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
                   {currentPageItems.map((pkg) => (
-                    <motion.div
+                    <ResourceListCard
                       key={pkg.identifier}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <Link
-                        className="w-full p-4 bg-surface/50 dark:bg-surface/5 hover:bg-surface-secondary/50 dark:hover:bg-surface/10 transition-all cursor-pointer rounded-2xl flex gap-4 group shadow-sm hover:shadow-md border border-border dark:border-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                        to={routeTo.modPackage(pkg.identifier)}
-                        aria-label={t("audit.mods.view_details", { name: pkg.name })}
-                      >
-                        <div className="shrink-0">
-                          {pkg.avatarUrl ? (
-                            <img
-                              src={pkg.avatarUrl}
-                              alt={pkg.name}
-                              className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover bg-surface-tertiary shadow-sm"
-                              loading="lazy"
-                            />
-                          ) : (
-                            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-surface-tertiary shadow-sm flex items-center justify-center text-muted">
-                              <LuDownload size={24} />
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex flex-col flex-1 min-w-0 gap-1">
-                          <div className="flex items-baseline gap-2 truncate">
-                            <h3 className="text-base sm:text-lg font-bold text-foreground truncate">
-                              {pkg.name}
-                            </h3>
-                            <span className="text-xs sm:text-sm text-muted dark:text-zinc-400 truncate">
-                              <span aria-hidden="true">|</span>{" "}
-                              {pkg.owner ? (
-                                // The author links to its GitHub profile (A1);
-                                // a span, as the row is a link already.
-                                <span
-                                  role="link"
-                                  className="hover:text-brand-600 dark:hover:text-brand-500 hover:underline"
-                                  title={ownerUrl(pkg.owner)}
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    void Browser.OpenURL(ownerUrl(pkg.owner));
-                                  }}
-                                >
-                                  {t("catalog.by_author_inline", {
-                                    author: pkg.owner,
-                                  })}
-                                </span>
-                              ) : (
-                                t("catalog.by_author_inline", {
-                                  author: t("common.unknown"),
-                                })
-                              )}
-                            </span>
-                          </div>
-
-                          <p className="text-xs sm:text-sm text-muted dark:text-zinc-400 line-clamp-2 w-full">
-                            {pkg.description || t("catalog.no_description")}
-                          </p>
-
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted mt-1">
-                            <div
-                              className="flex items-center gap-1"
-                              title={t("catalog.sort_options.stars")}
-                            >
-                              <LuStar className="text-amber-500" aria-hidden="true" />
-                              <span>{pkg.stars}</span>
-                            </div>
-                            <div
-                              className="flex items-center gap-1"
-                              title={t("catalog.sort_options.updated")}
-                            >
-                              <LuClock aria-hidden="true" />
-                              <span>{formatDate(pkg.updated)}</span>
-                            </div>
-                          </div>
-
-                          <ModTagChips
-                            tags={pkg.tags}
-                            max={5}
-                            className="mt-2"
-                            chipClassName="h-5 text-[10px] bg-surface-secondary text-muted dark:text-zinc-400 group-hover:bg-surface-tertiary dark:group-hover:bg-surface-tertiary transition-colors"
-                          />
-                        </div>
-                      </Link>
-                    </motion.div>
+                      to={routeTo.modPackage(pkg.identifier)}
+                      ariaLabel={t("audit.mods.view_details", { name: pkg.name })}
+                      icon={<ResourceIcon srcs={[pkg.avatarUrl]} alt={pkg.name} />}
+                      title={pkg.name}
+                      author={
+                        pkg.owner
+                          ? {
+                              // The author links to its GitHub profile (A1).
+                              label: t("catalog.by_author_inline", { author: pkg.owner }),
+                              title: ownerUrl(pkg.owner),
+                              onOpen: () => void Browser.OpenURL(ownerUrl(pkg.owner)),
+                            }
+                          : {
+                              label: t("catalog.by_author_inline", {
+                                author: t("common.unknown"),
+                              }),
+                            }
+                      }
+                      description={pkg.description || t("catalog.no_description")}
+                      stats={marketStats(t, pkg)}
+                      badges={
+                        pkg.modpack ? (
+                          <Chip size="sm" variant="soft" color="accent">
+                            <Chip.Label>{t("catalog.files.modpack")}</Chip.Label>
+                          </Chip>
+                        ) : categoriesOf(pkg).some((c) => c === "addon" || c === "world") ? (
+                          // what it installs besides a mod: add-ons, worlds
+                          <>
+                            {categoriesOf(pkg)
+                              .filter((c) => c === "addon" || c === "world")
+                              .map((c) => (
+                                <Chip key={c} size="sm" variant="soft" color="accent">
+                                  <Chip.Label>{t(`catalog.category.${c}`)}</Chip.Label>
+                                </Chip>
+                              ))}
+                          </>
+                        ) : undefined
+                      }
+                      tags={
+                        <ModTagChips
+                          tags={pkg.tags}
+                          max={5}
+                          className="mt-2"
+                          chipClassName={RESOURCE_TAG_CHIP_CLASS}
+                        />
+                      }
+                    />
                   ))}
                 </div>
               )}

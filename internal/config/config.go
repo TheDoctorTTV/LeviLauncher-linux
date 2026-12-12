@@ -42,6 +42,9 @@ type AppConfig struct {
 	// SaveDebugConsole copies the terminal output to console.log while the
 	// launcher runs with --debug (Linux). Without --debug it does nothing.
 	SaveDebugConsole bool `json:"save_debug_console,omitempty"`
+	// RunHooks is lip's run_hooks: whether package operations run the hook
+	// commands of packages (those the user lets run). nil is true.
+	RunHooks *bool `json:"run_hooks,omitempty"`
 }
 
 const (
@@ -356,4 +359,11 @@ func GetCurrentInstance() string {
 func SetCurrentInstance(name string) error {
 	name = strings.TrimSpace(name)
 	return Update(func(c *AppConfig) { c.CurrentInstance = name })
+}
+
+// GetRunHooks returns run_hooks: whether package operations run the hook
+// commands of packages; true unless the user turned it off.
+func GetRunHooks() bool {
+	c, _ := Load()
+	return c.RunHooks == nil || *c.RunHooks
 }

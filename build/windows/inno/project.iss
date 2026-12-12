@@ -336,16 +336,21 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Registry]
-; levilauncher:// links, such as the install buttons on levimc.org/mods. HKA is
+; levimc:// links, such as the install buttons on levimc.org/mods. HKA is
 ; HKLM here (PrivilegesRequired=admin), like the rest of the install. The
 ; launcher validates the link and only opens the mod's page, where the user
 ; picks the instance and confirms; the link never installs anything by itself.
-Root: HKA; Subkey: "Software\Classes\levilauncher"; ValueType: string; ValueName: ""; ValueData: "URL:LeviLauncher"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\levilauncher"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKA; Subkey: "Software\Classes\levilauncher\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"",0"
-Root: HKA; Subkey: "Software\Classes\levilauncher\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
+; lip registers the same scheme: the program installed last opens the links
+; and hands those of the other side (side=server here) to the other program.
+; The levilauncher scheme of earlier versions is removed.
+Root: HKA; Subkey: "Software\Classes\levilauncher"; ValueType: none; Flags: deletekey dontcreatekey
+Root: HKA; Subkey: "Software\Classes\levimc"; ValueType: string; ValueName: ""; ValueData: "URL:LeviMC"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\levimc"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\levimc\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\levimc\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --uri ""%1"""
 
-; Register LeviLauncher in Open With for Minecraft content and Levi mods.
+; Register LeviLauncher in Open With for Minecraft content, Levi mods and
+; Levi modpacks (.mcmodpack).
 Root: HKA; Subkey: "Software\Classes\.mcpack\OpenWithProgids"; ValueType: string; ValueName: "LeviLauncher.mcpack"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\LeviLauncher.mcpack"; ValueType: string; ValueName: ""; ValueData: "Minecraft Pack"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\LeviLauncher.mcpack\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
@@ -355,9 +360,15 @@ Root: HKA; Subkey: "Software\Classes\LeviLauncher.mcaddon\shell\open\command"; V
 Root: HKA; Subkey: "Software\Classes\.mcworld\OpenWithProgids"; ValueType: string; ValueName: "LeviLauncher.mcworld"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\LeviLauncher.mcworld"; ValueType: string; ValueName: ""; ValueData: "Minecraft World"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\LeviLauncher.mcworld\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\.mctemplate\OpenWithProgids"; ValueType: string; ValueName: "LeviLauncher.mctemplate"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\LeviLauncher.mctemplate"; ValueType: string; ValueName: ""; ValueData: "Minecraft World Template"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\LeviLauncher.mctemplate\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\.mcmod\OpenWithProgids"; ValueType: string; ValueName: "LeviLauncher.mcmod"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\LeviLauncher.mcmod"; ValueType: string; ValueName: ""; ValueData: "Levi Mod Package"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\LeviLauncher.mcmod\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\.mcmodpack\OpenWithProgids"; ValueType: string; ValueName: "LeviLauncher.mcmodpack"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\LeviLauncher.mcmodpack"; ValueType: string; ValueName: ""; ValueData: "Levi Modpack"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\LeviLauncher.mcmodpack\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
 
 ; The shell names Open With entries from the executable's FileDescription when
 ; no FriendlyAppName is registered; that description is "A Minecraft Launcher".
@@ -369,7 +380,9 @@ Root: HKA; Subkey: "Software\LeviLauncher\Capabilities"; ValueType: string; Valu
 Root: HKA; Subkey: "Software\LeviLauncher\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mcpack"; ValueData: "LeviLauncher.mcpack"
 Root: HKA; Subkey: "Software\LeviLauncher\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mcaddon"; ValueData: "LeviLauncher.mcaddon"
 Root: HKA; Subkey: "Software\LeviLauncher\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mcworld"; ValueData: "LeviLauncher.mcworld"
+Root: HKA; Subkey: "Software\LeviLauncher\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mctemplate"; ValueData: "LeviLauncher.mctemplate"
 Root: HKA; Subkey: "Software\LeviLauncher\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mcmod"; ValueData: "LeviLauncher.mcmod"
+Root: HKA; Subkey: "Software\LeviLauncher\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mcmodpack"; ValueData: "LeviLauncher.mcmodpack"
 
 [Run]
 ; runasoriginaluser keeps the launcher out of the elevated setup session, so it

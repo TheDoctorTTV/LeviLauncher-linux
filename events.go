@@ -33,6 +33,7 @@ func init() {
 	application.RegisterEvent[types.ExtractProgress](mcservice.EventExtractProgress)
 	application.RegisterEvent[types.InstanceBackupRestoreProgress](mcservice.EventInstanceBackupRestoreProgress)
 	application.RegisterEvent[types.InstanceBackupCreateProgress](mcservice.EventInstanceBackupCreateProgress)
+	application.RegisterEvent[types.ModpackExportProgress](mcservice.EventModpackExportProgress)
 	application.RegisterEvent[types.InstanceBackupRestoreProgress](mcservice.EventInstanceBackupPreviewProgress)
 	// launch
 	application.RegisterEvent[struct{}](launch.EventMcLaunchStart)
@@ -67,6 +68,7 @@ func init() {
 	application.RegisterEvent[pkgmgr.PackageTaskLogEvent](pkgmgr.EventPackageTaskLog)
 	application.RegisterEvent[pkgmgr.PackageTaskProgressEvent](pkgmgr.EventPackageTaskProgress)
 	application.RegisterEvent[pkgmgr.PackageTaskFinishedEvent](pkgmgr.EventPackageTaskFinished)
+	application.RegisterEvent[pkgmgr.PackageHooksConfirmEvent](pkgmgr.EventPackageHooksConfirm)
 	application.RegisterEvent[types.FilesDroppedEvent]("files-dropped")
 	application.RegisterEvent[deeplink.Request](deeplink.EventOpen)
 }

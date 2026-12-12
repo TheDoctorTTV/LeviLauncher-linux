@@ -14,8 +14,6 @@
     "home": "홈",
     "local_install": "로컬 설치",
     "mods": "모드",
-    "mod_details": "모드 세부 정보",
-    "package_details": "패키지 세부 정보",
     "updating": "런처 업데이트"
   },
   "theme": {
@@ -23,7 +21,7 @@
   },
   "launcherpage": {
     "launch_button": "실행",
-    "content_manage": "콘텐츠 관리",
+    "content_manage": "리소스 관리",
     "go_version_settings": "인스턴스 설정",
     "manage_versions": "인스턴스 목록",
     "search_versions": "인스턴스 이름 또는 게임 버전으로 검색",
@@ -138,7 +136,7 @@
       "launch_dependencies": "GameInput, Visual C++ 런타임 또는 Gaming Services가 없으면 LeviLauncher가 실행 전에 설치를 안내합니다.",
       "mods_card": "모드 카드는 현재 인스턴스에 활성화된 모드를 표시하며, 클릭 한 번으로 전체 모드 페이지를 엽니다.",
       "content_counts_card": "콘텐츠 카드는 월드, 리소스 팩, 행동 팩의 수를 표시하며, 각 행은 해당 페이지를 엽니다.",
-      "content_download_sources": "다운로드 카드를 사용하여 런처를 벗어나지 않고 CurseForge 또는 LeviMC Mods 콘텐츠 소스를 탐색하세요.",
+      "content_download_sources": "리소스 허브 카드를 사용하여 런처를 벗어나지 않고 LeviMC와 CurseForge를 탐색하세요.",
       "settings_personalize": "설정에서 테마, 색상, 배경 및 기타 모양 옵션을 조정하여 설정에 맞게 맞춤화할 수 있습니다.",
       "settings_storage_path": "설정에서 저장 경로를 변경할 수 있습니다. 콘텐츠를 이동하기 전에 대상 디렉토리에 쓰기 권한이 있는지 확인하세요.",
       "download_mirror": "다운로드가 느린 경우, 설정에서 미러 서버 또는 관련 네트워크 옵션을 변경해 보세요.",
@@ -152,7 +150,8 @@
     "content": {
       "none": "설치된 모드 없음"
     },
-    "manage": "모드 관리"
+    "manage": "모드 관리",
+    "by_author": "제작: {{author}}"
   },
   "download_manager": {
     "install_prompt": {
@@ -310,7 +309,10 @@
       "wine_bridge_failed_toast": "게임과 LeviLamina는 설치되었지만 LeviWineBridge 설치에 실패했습니다.",
       "wine_bridge_failed_title": "LeviWineBridge가 설치되지 않았습니다",
       "wine_bridge_failed_body": "Minecraft와 LeviLamina는 바로 실행할 수 있습니다. LeviWineBridge는 나중에 모드 목록에서 설치할 수 있습니다.",
-      "wine_bridge_open_catalog": "LeviWineBridge 설치하기"
+      "wine_bridge_open_catalog": "LeviWineBridge 설치하기",
+      "pending_mod_hint": "인스턴스를 만든 후 {{name}} {{version}}을(를) 설치합니다.",
+      "pending_mod_installing": "{{name}} 설치 중…",
+      "pending_mod_failed_title": "인스턴스는 만들어졌지만 {{name}}을(를) 설치하지 못했습니다"
     },
     "customappx": {
       "modal": {
@@ -402,6 +404,10 @@
         "preset_custom": "사용자 지정",
         "save_success": "GitHub 프록시가 저장되었습니다",
         "save_failed": "GitHub 프록시 저장에 실패했습니다"
+      },
+      "run_hooks": {
+        "title": "Run hook commands",
+        "desc": "Run the commands that packages run when they are installed or uninstalled (lip's run_hooks). New or changed commands are shown for you to confirm first."
       }
     },
     "mirror_source": {
@@ -652,7 +658,8 @@
     "remove": "제거",
     "tip": "팁",
     "feature_unavailable": "이 기능은 일시적으로 사용할 수 없습니다",
-    "unknown": "알 수 없음"
+    "unknown": "알 수 없음",
+    "import_resources": "리소스 가져오기"
   },
   "useravatar": {
     "xbox_live": "Xbox Live",
@@ -701,8 +708,6 @@
     "sort_time": "시간",
     "sort_asc": "오름차순",
     "sort_desc": "내림차순",
-    "drop_hint": ".mcworld/.mcpack/.mcaddon 을 여기로 끌어와서 가져오기",
-    "import_button": "가져오기",
     "transfer_resources_button": "콘텐츠 이전",
     "transfer_resources_title": "다른 인스턴스로 콘텐츠 이전",
     "transfer_resources_body_overview": "현재 인스턴스의 리소스 팩, 행동 팩, 스킨 팩, 월드가 모두 대상 인스턴스로 복사됩니다. 대상 인스턴스를 선택하세요.",
@@ -753,7 +758,8 @@
     "sort_old_new": "오래된 순",
     "sort_new_old": "최신 순",
     "previous_screenshot": "이전 스크린샷",
-    "next_screenshot": "다음 스크린샷"
+    "next_screenshot": "다음 스크린샷",
+    "packages": "모든 패키지"
   },
   "versions": {
     "info": {
@@ -1012,6 +1018,7 @@
     "ERR_PKG_VERSION_REQUIRED": "패키지 버전이 필요합니다",
     "ERR_PKG_LOCAL_NOT_FOUND": "패키지를 찾을 수 없습니다.",
     "ERR_PKG_LOCAL_NOT_A_PACKAGE": "LeviMC 패키지가 아닙니다(lip.toml 없음).",
+    "ERR_WORLD_EXISTS_SKIPPED": "월드가 이미 있어 건너뜀.",
     "ERR_PKG_INSTALL_FAILED": "패키지 설치 실패",
     "ERR_PKG_UNINSTALL_FAILED": "패키지 제거 실패",
     "ERR_PKG_QUERY_FAILED": "패키지 상태 쿼리 실패",
@@ -1039,6 +1046,7 @@
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_INSTALL_FAILED": "일부 관리 패키지를 설치하지 못했습니다",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_MISSING": "일부 관리 패키지가 복원되지 않았습니다",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_VERSION_MISMATCH": "일부 관리 패키지 버전이 백업과 일치하지 않습니다",
+    "ERR_INSTANCE_BACKUP_RESTORE_CONFIG_MOD_MISSING": "해당 모드가 설치되어 있지 않아 일부 모드 설정을 복원하지 못했습니다",
     "ERR_AUTH_FAILED": "현재 계정의 다운로드를 인증할 수 없습니다. 연결을 확인하고 런처 아바타에서 계정을 새로 고친 후 다시 시도하세요.",
     "ERR_AUTH_TIMEOUT": "로그인 시간이 초과되었습니다. 다시 시도하세요.",
     "ERR_AUTH_DEVICE_CACHE": "장치 인증 캐시를 읽을 수 없습니다. 현재 Windows 사용자와 파일 권한을 확인하세요.",
@@ -1085,7 +1093,31 @@
     "ERR_UWP_INTEGRITY": "설치 파일 무결성 검사에 실패했습니다. 다시 내려받으세요.",
     "ERR_UWP_NOT_REGISTERED": "이 인스턴스는 Windows에 등록되어 있지 않습니다. 먼저 \"등록\"을 선택하고, 등록이 완료된 뒤 실행하세요.",
     "ERR_UWP_PREPARE": "이 인스턴스의 Windows 등록을 준비할 수 없습니다. 인스턴스 폴더 권한을 확인한 뒤 다시 시도하세요.",
-    "ERR_PKG_INVALID_GITHUB_PROXY": "유효한 HTTP(S) URL을 입력하세요"
+    "ERR_PKG_INVALID_GITHUB_PROXY": "유효한 HTTP(S) URL을 입력하세요",
+    "ERR_UNSUPPORTED_FILE": "지원하지 않는 파일 또는 폴더입니다. .mcworld, .mcpack, .mcaddon, .mcmod, .mcmodpack, .zip, .toml, .dll 또는 폴더를 가져오세요.",
+    "ERR_NOT_A_MODPACK": "모드팩이 아닙니다. .mcmodpack 파일은 lip.toml이 \"@modpack\"과 게임(github.com/LiteLDev/minecraft)에 의존하는 ZIP 압축 파일이어야 합니다.",
+    "ERR_FILE_NOT_FOUND": "파일 또는 폴더를 찾을 수 없습니다.",
+    "ERR_ARKE_GAME_UNSUPPORTED": "이 인스턴스의 게임 버전에 맞는 Arke 버전이 없습니다.",
+    "ERR_ARKE_NEEDS_LL_CHANGE": "Arke에는 이 인스턴스와 다른 LeviLamina 버전이 필요합니다. 먼저 LeviMC의 Arke 페이지에서 Arke를 설치한 뒤 셰이더 팩을 설치하세요.",
+    "ERR_PKG_INDEX_UNAVAILABLE": "모드 카탈로그(levimc.org)에 연결할 수 없습니다.",
+    "ERR_MODCFG_PATH": "이 설정 파일을 열 수 없습니다.",
+    "ERR_MODCFG_READ": "설정 파일을 읽을 수 없습니다.",
+    "ERR_MODCFG_PARSE": "설정 파일이 올바른 JSON 또는 TOML이 아니어서 편집할 수 없습니다.",
+    "ERR_MODCFG_VALUE": "이 값을 파일에 쓸 수 없습니다.",
+    "ERR_MODCFG_WRITE": "설정 파일을 쓸 수 없습니다.",
+    "ERR_MODPACK_PACKAGE_STATE": "이 인스턴스에 설치된 패키지를 읽을 수 없습니다.",
+    "ERR_MODPACK_EXPORT": "모드팩을 쓸 수 없습니다.",
+    "ERR_MODPACK_INVALID_METADATA": "모드팩의 이름, ID 또는 버전이 올바르지 않습니다.",
+    "ERR_MODPACK_OUTPUT": "해당 위치에 모드팩을 저장할 수 없습니다.",
+    "ERR_MODPACK_READ": "모드팩을 읽을 수 없습니다: 올바른 lip.toml이 없습니다.",
+    "ERR_MODPACK_NO_CLIENT_ENTRY": "이 패키지에는 Minecraft 클라이언트용 항목이 없습니다.",
+    "ERR_MODPACK_NO_GAME_DEPENDENCY": "이 모드팩은 필요한 Minecraft 또는 LeviLamina를 명시하지 않습니다.",
+    "ERR_MODPACK_LOADER_DB": "LeviLamina 버전 목록을 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+    "ERR_MODPACK_NO_GAME": "이 모드팩의 요구 사항을 충족하는 정식 Minecraft 버전이 없습니다.",
+    "ERR_MODPACK_NO_GAME_VERSION": "이 인스턴스의 게임 버전을 알 수 없거나 1.21.130 같은 형식이 아니어서 모드팩으로 내보낼 수 없습니다.",
+    "ERR_OPTIONS_NOT_FOUND": "이 플레이어에게는 아직 options.txt가 없습니다. 먼저 이 플레이어로 게임을 실행하세요.",
+    "ERR_OPTIONS_INVALID": "키에는 ':'를, 값에는 줄바꿈을 넣을 수 없습니다.",
+    "ERR_OPTIONS_NO_PLAYER": "이 인스턴스에는 아직 플레이어 프로필이 없습니다. 게임을 실행하고 로그인하세요."
   },
   "filemanager": {
     "sort": {
@@ -1108,9 +1140,6 @@
     }
   },
   "mods": {
-    "import_button": ".mcmod 가져오기",
-    "file_filter_mcmod": "LeviLauncher 모드 (*.mcmod)",
-    "file_filter_package": "LeviMC 패키지 (*.zip, *.toml)",
     "file_filter_all": "모든 파일 (*.*)",
     "importing_title": "가져오는 중…",
     "importing_body": "선택한 파일을 처리하는 동안 기다려 주세요.",
@@ -1126,10 +1155,6 @@
     "field_entry": "엔트리",
     "field_author": "작성자",
     "confirm_delete_body": "정말로 이 {{type}} 을 (를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
-    "dll_modal_title": "DLL 모드 가져오기",
-    "dll_name": "모드 이름",
-    "dll_type": "유형",
-    "dll_version": "버전",
     "err_invalid_name": "인스턴스 이름 또는 모드 이름이 올바르지 않습니다",
     "err_access_versions_dir": "인스턴스 폴더에 접근할 수 없습니다",
     "err_create_target_dir": "대상 디렉토리 생성 실패",
@@ -1152,7 +1177,6 @@
     "toggle_desc_on": "모드가 활성화되어 게임 시작 시 로드됩니다.",
     "toggle_desc_off": "모드가 비활성화되어 게임 시작 시 로드되지 않습니다.",
     "only_enabled": "활성화된 모드만 표시",
-    "drop_hint": ".mcmod 파일을 여기에 놓아 모드를 가져오세요",
     "err_pkg_install_failed_suggestion": "설치에 실패했습니다. 인스턴스와 LeviLamina가 올바르게 설치되었는지 확인한 뒤 다시 시도하세요.",
     "rc_warning": {
       "title": "실험적 버전 경고",
@@ -1162,6 +1186,27 @@
     },
     "action_update": "업데이트",
     "action_uninstall": "제거",
+    "action_configure": "설정",
+    "config_rejected": "변경이 적용되지 않았습니다",
+    "config_no_null": "TOML에는 null 값이 없습니다.",
+    "config_discard": "버리고 닫기",
+    "config_unsaved": "{{n}}개 파일에 저장되지 않은 변경 사항이 있습니다. 닫으면 버려집니다.",
+    "config_none": "이 모드에는 설정 파일이 없습니다.",
+    "config_schema_used": "스키마: {{ref}}",
+    "config_schema_unused": "스키마를 사용하지 않습니다: {{reason}}",
+    "config_json_note": "JSON 파일을 저장하면 주석이 제거됩니다.",
+    "config_invalid": "유효하지 않음",
+    "config_remove": "{{name}} 삭제",
+    "config_number": "숫자",
+    "config_set_value": "값 설정",
+    "config_new_key": "새 키",
+    "config_add": "추가",
+    "config_type_string": "텍스트",
+    "config_type_number": "숫자",
+    "config_type_boolean": "불리언",
+    "config_type_object": "객체",
+    "config_type_array": "배열",
+    "config_type_null": "null",
     "action_promote_install": "수동 설치로 표시",
     "action_promote_install_success": "{{name}}을(를) 수동 설치로 표시했습니다. 이제 자동으로 제거되지 않습니다",
     "action_promote_install_failed_no_version": "이 패키지의 설치된 버전을 찾을 수 없습니다",
@@ -1192,7 +1237,7 @@
     "decline": "거부하고 종료"
   },
   "contentdownload": {
-    "title": "콘텐츠 다운로드"
+    "title": "리소스 허브"
   },
   "curseforge": {
     "title": "CurseForge",
@@ -1210,9 +1255,7 @@
     "select_category": "카테고리 선택",
     "sort_by": "정렬 기준",
     "select_sort": "정렬 선택",
-    "no_results": "결과를 찾을 수 없음",
     "by_author": "{{author}} 제작",
-    "no_description": "사용 가능한 설명이 없습니다.",
     "downloads": "다운로드",
     "updated": "업데이트됨",
     "created": "생성됨",
@@ -1221,8 +1264,6 @@
     "mod_not_found": "모드를 찾을 수 없음",
     "go_back": "뒤로 가기",
     "by": "제작",
-    "updated_date": "{{date}} 업데이트됨",
-    "download_count": "{{count}} 회 다운로드",
     "install_action": "설치",
     "website": "웹사이트",
     "source": "소스",
@@ -1256,9 +1297,16 @@
       "success_desc": "콘텐츠가 선택한 인스턴스로 성공적으로 가져와졌습니다.",
       "failed_msg": "가져오기 실패",
       "next": "다음",
-      "close": "닫기"
+      "close": "닫기",
+      "installing_title": "패키지 설치 중",
+      "installing_body": "패키지 관리자로 파일을 설치하는 중…",
+      "package_success_msg": "설치 완료",
+      "package_success_desc": "콘텐츠가 패키지로 설치되어 패키지 관리자가 추적하며 업데이트하거나 제거할 수 있습니다.",
+      "also_installs": "함께 배포된 나머지 파일도 설치합니다: {{files}}",
+      "arke_check": "Arke 확인 중",
+      "arke_installing_body": "셰이더 실행에 필요한 Arke를 확인하고, 없으면 설치하는 중…",
+      "shader_success_desc": "셰이더 팩을 패키지로 Arke의 shaderpacks 폴더에 설치했습니다. 패키지 관리자가 추적합니다. 게임에서 왼쪽 위의 Arke 설정 버튼을 눌러 선택하세요."
     },
-    "mod_details_aria_label": "모드 세부 정보",
     "loading_description": "설명 로딩 중…",
     "mod_tabs": {
       "description": "설명",
@@ -1275,13 +1323,15 @@
         "downloads": "다운로드",
         "actions": "작업"
       }
-    }
+    },
+    "shaders_class": "셰이더 (Arke)"
   },
   "catalog": {
-    "search_placeholder": "모드 검색…",
+    "search_placeholder": "리소스 검색…",
     "sort_by": "정렬 기준",
     "select_sort": "정렬 선택",
-    "no_description": "사용 가능한 설명이 없습니다",
+    "no_description": "사용 가능한 설명이 없습니다.",
+    "no_results": "일치하는 리소스가 없습니다.",
     "ll_version_label": "LeviLamina 버전",
     "ll_version_placeholder": "LeviLamina 버전 선택",
     "ll_all_versions": "모든 LeviLamina 버전",
@@ -1323,23 +1373,26 @@
       "current_installed_version_label": "현재 설치된 버전",
       "checking_current_installed_version": "현재 설치된 버전 확인 중…",
       "prerelease": "사전 출시",
+      "modpack": "모드팩",
       "released_on": "{{date}} 출시",
-      "no_client_variant": "이 모드에는 {{platform}} 클라이언트용 변형이 없어 LeviLauncher에서 설치할 수 없습니다."
+      "no_client_variant": "이 모드에는 {{platform}} 클라이언트용 변형이 없어 LeviLauncher에서 설치할 수 없습니다.",
+      "new_instance_hint": "버전 {{version}}은(는) Minecraft {{gameVersion}} 및 LeviLamina {{llVersion}}에서 실행됩니다. 해당 게임의 새 인스턴스에서 실행할 수 있습니다.",
+      "new_instance_hint_game": "버전 {{version}}은(는) Minecraft {{gameVersion}}에서 실행됩니다. 해당 게임의 새 인스턴스에서 실행할 수 있습니다.",
+      "new_instance_button": "Minecraft {{gameVersion}} 새 인스턴스"
     },
     "guide": {
       "open_button": "개발자 가이드",
-      "title": "LeviMC Mods 개발자 가이드",
-      "description": "모드가 LeviLauncher의 LeviMC Mods 페이지에 나타나도록 하려면 문서에 설명된 대로 lip.toml과 함께 게시하세요.",
+      "title": "LeviMC 개발자 가이드",
+      "description": "모드가 LeviLauncher의 LeviMC에 나타나도록 하려면 문서에 설명된 대로 lip.toml과 함께 게시하세요.",
       "manifest_hint": "LeviLauncher는 최신 버전의 lip.toml에 side = \"client\", platform = \"win-x64\"인 엔트리가 있는 모드를 표시하고, 이에 맞는 변형을 설치합니다. \"client\"가 먼저, 그다음 기본 변형 \"\", 나머지는 이름순입니다.",
       "variant_hint": "지원하는 사이드와 플랫폼마다 엔트리를 하나씩 추가하세요. 예: 서버용 엔트리 옆에 side = \"client\", platform = \"win-x64\"인 [[variants.\"\"]] 엔트리를 추가합니다. [info] tags에 \"library\"나 \"economy\" 같은 권장 태그를 넣으면 해당 필터에 모드가 표시됩니다.",
       "docs_button": "전체 사양 보기",
       "close_button": "닫기"
     },
-    "title": "LeviMC Mods",
+    "title": "LeviMC",
     "sort_options": {
       "relevance": "관련도",
       "popularity": "인기",
-      "stars": "스타",
       "updated": "업데이트됨",
       "newest": "최신순"
     },
@@ -1348,6 +1401,7 @@
       "title_count": "필터 ({{count}})",
       "clear": "모든 필터 지우기",
       "active": "적용된 필터",
+      "category": "분류",
       "tags": "태그",
       "other_tags": "기타 태그",
       "license": "라이선스",
@@ -1362,6 +1416,12 @@
       "depends_on": "{{name}}에 의존",
       "more_by_owner": "{{owner}}의 다른 모드",
       "more_tags": "{{count}}개 더"
+    },
+    "category": {
+      "mod": "모드",
+      "modpack": "모드팩",
+      "addon": "애드온",
+      "world": "월드"
     },
     "tags": {
       "adventure": "모험",
@@ -1392,9 +1452,10 @@
       "none": "라이선스 없음"
     },
     "variant_default": "기본값",
-    "mod_id": "모드 ID",
+    "mod_id": "리소스 ID",
     "by_author_inline": "{{author}} 제작",
-    "package_details_aria_label": "패키지 세부 정보",
+    "downloads_count": "{{value}}회 다운로드",
+    "updated_date": "{{date}} 업데이트됨",
     "task_console": {
       "title_install": "설치 중",
       "title_upgrade": "업그레이드 중",
@@ -1647,15 +1708,196 @@
     "resolving_download": "다운로드 주소 확인 중…"
   },
   "deeplink": {
-    "dialog_notice": "웹사이트나 다른 앱의 levilauncher:// 링크가 이 모드의 설치를 요청했습니다. 인스턴스를 선택하고 확인하기 전에는 아무것도 설치되지 않습니다.",
+    "dialog_notice": "웹사이트나 다른 앱의 levimc:// 링크가 이 모드의 설치를 요청했습니다. 인스턴스를 선택하고 확인하기 전에는 아무것도 설치되지 않습니다.",
     "mod_label": "모드",
     "compatible_only": "이 모드가 지원하는 게임 버전의 인스턴스만 표시됩니다.",
     "no_compatible_instance": "이 모드가 지원하는 게임 버전의 인스턴스가 없어 모든 인스턴스를 표시합니다.",
-    "not_in_catalog": "링크가 요청한 {{id}}은(는) LeviMC 모드 카탈로그에 없거나 조회할 수 없습니다. 아무것도 설치되지 않았습니다.",
+    "not_in_catalog": "링크가 요청한 {{id}}은(는) LeviMC에 없거나 조회할 수 없습니다. 아무것도 설치되지 않았습니다.",
     "load_failed": "링크가 요청한 것은 {{id}}입니다. 아무것도 설치되지 않았습니다.",
     "version_unavailable": "링크가 요청한 {{name}} {{version}} 버전에는 {{platform}}용 빌드가 없습니다. 아무것도 설치되지 않았습니다. 아래에서 다른 버전을 선택하세요.",
     "variant_unavailable": "링크가 요청한 {{name}}의 {{variant}} 변형에는 {{platform}}용 빌드가 없습니다. 아무것도 설치되지 않았습니다.",
     "no_installable_version": "{{name}}에는 {{platform}}에 설치할 수 있는 버전이 없습니다. 아무것도 설치되지 않았습니다.",
-    "no_instances": "링크가 모드 설치를 요청했지만 아직 인스턴스가 없습니다. 인스턴스를 만든 뒤 링크를 다시 여세요."
+    "no_instances": "링크가 모드 설치를 요청했지만 아직 인스턴스가 없습니다. 인스턴스를 만든 뒤 링크를 다시 여세요.",
+    "server_needs_lip": "이 링크는 서버에 {{name}}을(를) 설치하도록 요청했습니다. 서버는 lip으로 설치하지만 lip이 설치되어 있지 않습니다. {{url}}에서 받은 뒤 링크를 다시 여세요. 아무것도 설치되지 않았습니다."
+  },
+  "import": {
+    "file_filter": "가져올 수 있는 파일",
+    "choose_files": "파일 선택…",
+    "choose_folders": "폴더 선택…",
+    "more_options": "다른 가져오기 방법",
+    "drop_hint": "월드, 팩, 애드온, 모드(.mcworld .mcpack .mcaddon .mcmod .mcmodpack .zip .toml .dll) 또는 폴더를 끌어다 놓아 가져오세요",
+    "overwrite_body": "같은 이름 또는 UUID의 항목이 이미 설치되어 있습니다. 덮어쓸까요?",
+    "dll": {
+      "title": "DLL 모드 매니페스트 입력",
+      "description": ".dll을 모드로 불러오려면 manifest.json이 필요합니다. 항목을 입력하면 기록될 파일이 미리 보기에 표시됩니다.",
+      "name": "이름",
+      "version": "버전",
+      "type": "유형",
+      "author": "작성자",
+      "author_placeholder": "선택 사항",
+      "entry": "엔트리(.dll 파일)",
+      "preview": "manifest.json 미리 보기",
+      "name_required": "이름을 입력하세요",
+      "name_invalid": "이름에 / \\ : < > \" | ? * 를 쓸 수 없으며 . 또는 .. 일 수 없습니다",
+      "version_invalid": "1.0.0 같은 버전을 입력하세요",
+      "type_preload_native": "게임 시작 전에 런처가 불러옵니다",
+      "type_native": "LeviLamina가 불러옵니다"
+    }
+  },
+  "packagespage": {
+    "kind": {
+      "mods": "모드",
+      "resource": "리소스 팩",
+      "behavior": "행동 팩",
+      "skin": "스킨 팩",
+      "world": "월드"
+    },
+    "count": {
+      "mods": "모드 {{count}}",
+      "resource": "리소스 팩 {{count}}",
+      "behavior": "행동 팩 {{count}}",
+      "skin": "스킨 팩 {{count}}",
+      "world": "월드 {{count}}"
+    },
+    "dependency": "의존성",
+    "file_label": "파일 {{id}}",
+    "uninstall_title": "패키지 제거",
+    "uninstall_package": "패키지 제거",
+    "uninstall_body": "패키지 {{name}}을(를) 제거할까요? 설치된 모드와 팩도 함께 삭제됩니다.",
+    "uninstall_world_note": "설치된 월드는 유지됩니다. 필요 없으면 월드 목록에서 삭제하세요.",
+    "uninstall_success": "{{name}} 제거됨",
+    "expand": "펼치기",
+    "collapse": "접기",
+    "empty": "이 인스턴스에는 패키지 관리자로 설치한 콘텐츠가 없습니다."
+  },
+  "resource": {
+    "details_title": "리소스 세부 정보",
+    "details_aria_label": "리소스 세부 정보",
+    "readme": "README",
+    "size": "크기",
+    "modified": "수정됨",
+    "installed_in": "{{instance}}에 설치됨",
+    "manage_packages": "패키지 관리",
+    "members": "설치된 콘텐츠",
+    "local_info": "로컬 정보",
+    "own_name": "원래 이름",
+    "min_engine_version": "최소 엔진 버전",
+    "entry": "진입점",
+    "mod_type": "유형",
+    "path": "위치",
+    "not_found": "이 리소스는 더 이상 설치되어 있지 않습니다",
+    "package_items": "패키지의 항목 {{count}}개",
+    "source": {
+      "catalog": "LeviMC",
+      "curseforge": "CurseForge",
+      "lip-local": "로컬 패키지",
+      "unmanaged": "수동으로 가져옴"
+    },
+    "kind": {
+      "mod": "모드",
+      "behavior": "행동 팩",
+      "resource": "리소스 팩",
+      "skin": "스킨 팩",
+      "world": "월드",
+      "mixed": "애드온"
+    },
+    "delete_managed": "패키지 {{name}}에서 설치됨: 대신 패키지를 제거하세요",
+    "delete_dependency": "{{name}}은(는) 다른 패키지의 종속성입니다: 대신 해당 패키지를 제거하세요"
+  },
+  "modpack": {
+    "export": {
+      "section_title": "모드팩으로 공유",
+      "section_body": "이 인스턴스를 친구가 한 번에 가져올 수 있는 모드팩으로 내보냅니다. 게임 파일은 포함되지 않으며, 외부에서 설치한 모드는 정확한 버전으로 참조됩니다.",
+      "button": "모드팩 내보내기",
+      "title": "모드팩 내보내기",
+      "description": "공유할 항목을 선택하세요. 외부에서 설치한 패키지는 정확한 버전으로 참조되어 가져올 때 다운로드되며, 다른 곳에 없는 항목만 파일에 포함됩니다.",
+      "confirm": "내보내기…",
+      "save_title": "모드팩 저장",
+      "file_filter": "모드팩 (.mcmodpack)",
+      "done": "모드팩을 {{path}}에 저장했습니다",
+      "failed": "내보내기 실패 ({{code}})",
+      "name": "이름",
+      "version": "버전",
+      "id": "패키지 ID",
+      "description_label": "설명",
+      "id_invalid": "modpack.local/my-pack 같은 모듈 경로를 사용하세요",
+      "version_invalid": "1.0.0 같은 버전을 사용하세요",
+      "name_required": "이름을 입력하세요",
+      "kind_modpack": "Minecraft {{game}} 및 LeviLamina {{leviLamina}}용 모드팩: 가져오면 이들로 새 인스턴스가 만들어집니다.",
+      "kind_modpack_no_loader": "LeviLamina가 없는 Minecraft {{game}}용 모드팩: 가져오면 해당 게임 버전의 새 인스턴스가 만들어집니다.",
+      "game_differs": "이 인스턴스는 Minecraft {{game}}을 사용하지만, 이 버전의 LeviLamina는 가져올 때 Minecraft {{setup}}을 설치합니다.",
+      "player": "월드의 플레이어",
+      "contents": "내용",
+      "size": "압축 크기: {{size}}",
+      "empty": "아직 공유할 항목이 없습니다.",
+      "required": "필수",
+      "progress": "{{total}} 중 {{done}} 압축 중",
+      "group": {
+        "dependency": "종속성",
+        "config": "모드 설정",
+        "mod": "모드",
+        "localPackage": "로컬 패키지",
+        "world": "월드",
+        "addon": "애드온",
+        "behaviorPack": "행동 팩",
+        "resourcePack": "리소스 팩",
+        "skinPack": "스킨 팩"
+      },
+      "group_hint": {
+        "dependency": "가져올 때 여기 설치된 정확한 버전으로 다운로드됩니다.",
+        "config": "내 설정으로, 모드의 기본값을 덮어씁니다.",
+        "mod": ".mcmod로 파일에 포함됩니다.",
+        "localPackage": "로컬 파일에서 설치되어 파일에 포함됩니다.",
+        "world": ".mcworld로 파일에 포함됩니다.",
+        "addon": ".mcaddon으로 파일에 포함됩니다.",
+        "behaviorPack": ".mcpack으로 파일에 포함됩니다.",
+        "resourcePack": ".mcpack으로 파일에 포함됩니다.",
+        "skinPack": ".mcpack으로 파일에 포함됩니다."
+      }
+    },
+    "import": {
+      "title": "모드팩 가져오기",
+      "description": "이 모드팩은 만들어진 게임(필요하면 LeviLamina도)으로 새 인스턴스를 설정한 뒤 모드, 설정, 콘텐츠를 설치합니다.",
+      "install_here": "현재 인스턴스에 설치",
+      "create": "인스턴스 만들기",
+      "download_and_create": "게임 다운로드 후 만들기",
+      "target": "Minecraft {{game}} + LeviLamina {{leviLamina}}",
+      "target_game": "Minecraft {{game}}",
+      "target_no_loader": "Minecraft {{game}} (LeviLamina 없음)",
+      "installer_ready": "게임 설치 파일이 이미 다운로드되어 있어 재사용합니다.",
+      "installer_download": "먼저 게임 설치 파일을 다운로드합니다. 완료되면 인스턴스를 만들지 묻습니다.",
+      "installer_missing": "이 게임 버전의 설치 파일을 다운로드할 수 없습니다.",
+      "download_started": "Minecraft {{version}}을 다운로드하는 중입니다. 완료되면 인스턴스를 만들지 묻습니다.",
+      "failed": "이 모드팩을 가져올 수 없습니다 ({{code}})"
+    }
+  },
+  "packages": {
+    "hooks_confirm": {
+      "title": "Run the commands of these packages?",
+      "body": "These packages run commands on this computer when they are installed or uninstalled. Run them only if you trust the packages.",
+      "run": "Run commands",
+      "skip": "Skip commands",
+      "uninstall": "uninstall",
+      "hint": "Skipping installs the packages without their commands. You are asked again for commands that change. Settings → Packages turns hook commands off."
+    }
+  },
+  "playerOptions": {
+    "section_title": "게임 옵션",
+    "section_body": "플레이어의 options.txt를 편집합니다: 그래픽, 조작 등 플레이어별로 저장되는 설정입니다.",
+    "open": "옵션 편집",
+    "title": "게임 옵션 (options.txt)",
+    "description": "저장할 때 기록됩니다. 먼저 게임을 종료하세요. 그렇지 않으면 게임이 종료될 때 덮어씁니다.",
+    "player": "플레이어",
+    "search": "키 또는 값 검색",
+    "empty": "옵션이 없습니다. 이 플레이어로 게임을 실행하면 나타납니다.",
+    "key": "키",
+    "value": "값",
+    "add": "옵션 추가",
+    "remove": "제거",
+    "save": "저장",
+    "save_count": "변경 사항 {{count}}개 저장",
+    "saved": "옵션 {{count}}개를 저장했습니다",
+    "failed": "옵션을 업데이트할 수 없습니다 ({{code}})",
+    "backup_hint": "저장 전 파일은 같은 위치에 options.txt.backup으로 보관됩니다."
   }
 }

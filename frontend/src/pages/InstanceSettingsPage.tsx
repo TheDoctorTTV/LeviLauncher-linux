@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { UWP_ISOLATION_MIN_VERSION } from "@/utils/packageType";
 import { ModalDescription, ModalPanel, ModalAction, ModalProgress, ModalNotice } from "@/components/ModalPrimitives";
 import {
@@ -52,6 +53,10 @@ import { OpenModsExplorer } from "bindings/github.com/liteldev/LeviLauncher/inte
 import { WineBridgeLoaderRow } from "@/components/WineBridgeLoaderRow";
 import { usesWine } from "@/utils/platform";
 
+import { AdaptiveSelectPopover } from "@/components/AdaptivePopover";
+import { BalancedTabList } from "@/components/BalancedTabList";
+import { ModpackExportModal } from "@/components/ModpackExportModal";
+import { PlayerOptionsModal } from "@/components/PlayerOptionsModal";
 type RestoreConflictDiffField = {
   key: string;
   label: string;
@@ -212,6 +217,8 @@ const getScopeDisplayLabel = (
 export default function InstanceSettingsPage() {
   const { t } = useTranslation();
   const vs = useInstanceSettings();
+  const [modpackExportOpen, setModpackExportOpen] = useState(false);
+  const [playerOptionsOpen, setPlayerOptionsOpen] = useState(false);
   const pkgProgress = usePackageTaskProgress();
   const currentLLVersionText =
     vs.currentLLVersion ||
@@ -385,7 +392,7 @@ export default function InstanceSettingsPage() {
                 className={"mt-4"}
               >
                 <Tabs.ListContainer>
-                  <Tabs.List
+                  <BalancedTabList
                     aria-label={"Version Settings Tabs"}
                     className={COMPONENT_STYLES.tabs.tabList}
                   >
@@ -409,7 +416,7 @@ export default function InstanceSettingsPage() {
                       {t("versions.edit.tabs.manage")}
                       <Tabs.Indicator />
                     </Tabs.Tab>
-                  </Tabs.List>
+                  </BalancedTabList>
                 </Tabs.ListContainer>
               </Tabs>
             </Card.Content>
@@ -822,6 +829,33 @@ export default function InstanceSettingsPage() {
               )}
               {vs.selectedTab === "manage" && (
                 <div className="flex flex-col gap-6">
+                  <section className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                    <div className="flex flex-col gap-1 max-w-2xl">
+                      <p className="font-medium text-foreground dark:text-zinc-200">
+                        {t("playerOptions.section_title")}
+                      </p>
+                      <p className="text-sm text-foreground dark:text-zinc-300 leading-7">
+                        {t("playerOptions.section_body")}
+                      </p>
+                    </div>
+                    <Button
+                      isDisabled={!vs.targetName || vs.loading}
+                      onPress={() => setPlayerOptionsOpen(true)}
+                      variant={"secondary"}
+                      className={cn("rounded-full", "font-medium", "shrink-0")}
+                    >
+                      {t("playerOptions.open")}
+                    </Button>
+                  </section>
+                  <PlayerOptionsModal
+                    isOpen={playerOptionsOpen}
+                    instanceName={vs.targetName}
+                    isUWP={vs.isUWP}
+                    onClose={() => setPlayerOptionsOpen(false)}
+                  />
+
+                  <Separator className="bg-surface-tertiary/50" />
+
                   {vs.isUWP && (
                     <>
                       <InstanceUpgradeSection
@@ -844,6 +878,36 @@ export default function InstanceSettingsPage() {
                       <Separator className="bg-surface-tertiary/50" />
                     </>
                   )}
+
+                  {!vs.isUWP ? (
+                    <>
+                      <section className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                        <div className="flex flex-col gap-1 max-w-2xl">
+                          <p className="font-medium text-foreground dark:text-zinc-200">
+                            {t("modpack.export.section_title")}
+                          </p>
+                          <p className="text-sm text-foreground dark:text-zinc-300 leading-7">
+                            {t("modpack.export.section_body")}
+                          </p>
+                        </div>
+                        <Button
+                          isDisabled={!vs.targetName || vs.loading}
+                          onPress={() => setModpackExportOpen(true)}
+                          variant={"secondary"}
+                          className={cn("rounded-full", "font-medium", "shrink-0")}
+                        >
+                          {t("modpack.export.button")}
+                        </Button>
+                      </section>
+                      <ModpackExportModal
+                        isOpen={modpackExportOpen}
+                        instanceName={vs.targetName}
+                        onClose={() => setModpackExportOpen(false)}
+                      />
+
+                      <Separator className="bg-surface-tertiary/50" />
+                    </>
+                  ) : null}
 
                   <section className="flex flex-col gap-3">
                     <div className="flex flex-col gap-1">
@@ -1120,7 +1184,7 @@ export default function InstanceSettingsPage() {
                             <Select.Value />
                             <Select.Indicator />
                           </Select.Trigger>
-                          <Select.Popover>
+                          <AdaptiveSelectPopover>
                             <ListBox>
                               {scope.modes.map((mode) => (
                                 <ListBox.Item
@@ -1141,7 +1205,7 @@ export default function InstanceSettingsPage() {
                                 </ListBox.Item>
                               ))}
                             </ListBox>
-                          </Select.Popover>
+                          </AdaptiveSelectPopover>
                         </Select>
                       ) : null}
                       {isSelected && selectedMode?.warning ? (
@@ -1604,7 +1668,7 @@ export default function InstanceSettingsPage() {
                                               <Select.Value />
                                               <Select.Indicator />
                                             </Select.Trigger>
-                                            <Select.Popover>
+                                            <AdaptiveSelectPopover>
                                               <ListBox>
                                                 <ListBox.Item
                                                   key="backup"
@@ -1639,7 +1703,7 @@ export default function InstanceSettingsPage() {
                                                   <ListBox.ItemIndicator />
                                                 </ListBox.Item>
                                               </ListBox>
-                                            </Select.Popover>
+                                            </AdaptiveSelectPopover>
                                           </Select>
                                         </div>
                                       </div>
@@ -2193,7 +2257,7 @@ export default function InstanceSettingsPage() {
               <Select.Value />
               <Select.Indicator />
             </Select.Trigger>
-            <Select.Popover className={COMPONENT_STYLES.select.popoverContent}>
+            <AdaptiveSelectPopover className={COMPONENT_STYLES.select.popoverContent}>
               <ListBox className={COMPONENT_STYLES.select.listbox}>
                 {vs.llSupportedVersions.map((version: string) => (
                   <ListBox.Item
@@ -2207,7 +2271,7 @@ export default function InstanceSettingsPage() {
                   </ListBox.Item>
                 ))}
               </ListBox>
-            </Select.Popover>
+            </AdaptiveSelectPopover>
           </Select>
         </div>
       </UnifiedModal>

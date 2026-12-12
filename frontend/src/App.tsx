@@ -25,6 +25,7 @@ import { DownloadsProvider } from "@/utils/DownloadsContext";
 import { PackageTaskConsoleProvider } from "@/utils/PackageTaskConsoleContext";
 import { DiagnosticsProvider } from "@/utils/DiagnosticsContext";
 import { CurrentVersionProvider } from "@/utils/CurrentVersionContext";
+import { CurrentResourcePackagesProvider } from "@/utils/resourcePackages";
 import { ModIntelligenceProvider } from "@/utils/ModIntelligenceContext";
 import { useLayoutMode } from "@/hooks/useLayoutMode";
 import { useAnimations } from "@/hooks/useAnimations";
@@ -38,6 +39,8 @@ import { useAppNavigation } from "@/hooks/useAppNavigation";
 import { useAppModals } from "@/hooks/useAppModals";
 import { useDeepLinks } from "@/hooks/useDeepLinks";
 import { ROUTES } from "@/constants/routes";
+import { OverlayBoundary } from "@/components/OverlayBoundary";
+import { HooksConfirmModal } from "@/components/HooksConfirmModal";
 import { markStartupVisualReady } from "@/utils/startupState";
 
 // Lazy load pages
@@ -64,6 +67,8 @@ const InstanceSettingsPage = lazy(() => import("@/pages/InstanceSettingsPage"));
 const ModsPage = lazy(() => import("@/pages/ModsPage"));
 const UpdatingPage = lazy(() => import("@/pages/UpdatingPage"));
 const ContentPage = lazy(() => import("@/pages/ContentPage"));
+const PackagesPage = lazy(() => import("@/pages/PackagesPage"));
+const ResourceItemPage = lazy(() => import("@/pages/ResourceItemPage"));
 const WorldsListPage = lazy(() => import("@/pages/WorldsListPage"));
 const WorldLevelDatEditorPage = lazy(
   () => import("@/pages/WorldLevelDatEditorPage"),
@@ -263,7 +268,7 @@ function App() {
   }, []);
 
   const effectiveNavLocked = navLocked || isUpdatingMode || isOnboardingMode;
-  // levilauncher:// links wait while navigation is locked or a first-run
+  // levimc:// links wait while navigation is locked or a first-run
   // modal (terms, analytics) still needs an answer.
   useDeepLinks(
     effectiveNavLocked || termsOpen || analyticsPromptOpen,
@@ -275,6 +280,7 @@ function App() {
     <KeybindingProvider>
       <CurrentVersionProvider>
         <ModIntelligenceProvider>
+        <CurrentResourcePackagesProvider>
           <GlobalShortcuts tryNavigate={tryNavigate} />
           <OpenedContentFiles blocked={effectiveNavLocked || termsOpen || analyticsPromptOpen} />
           <VersionStatusProvider>
@@ -325,6 +331,7 @@ function App() {
                             />
                           </>
                         )}
+                        <OverlayBoundary />
 
                         <main
                           id="main-content"
@@ -406,12 +413,20 @@ function App() {
                                 element={<ContentPage />}
                               />
                               <Route
+                                path={ROUTES.contentPackages}
+                                element={<PackagesPage />}
+                              />
+                              <Route
                                 path={ROUTES.contentWorlds}
                                 element={<WorldsListPage />}
                               />
                               <Route
                                 path={ROUTES.contentWorldEditor}
                                 element={<WorldLevelDatEditorPage />}
+                              />
+                              <Route
+                                path={ROUTES.contentItem}
+                                element={<ResourceItemPage />}
                               />
                               <Route
                                 path={ROUTES.contentResourcePacks}
@@ -521,6 +536,7 @@ function App() {
                             />
                           </Suspense>
                         ) : null}
+                        <HooksConfirmModal />
                       </div>
                     </PackageTaskConsoleProvider>
                     </DiagnosticsProvider>
@@ -529,6 +545,7 @@ function App() {
               </LeviLaminaProvider>
             </DownloadsProvider>
           </VersionStatusProvider>
+        </CurrentResourcePackagesProvider>
         </ModIntelligenceProvider>
       </CurrentVersionProvider>
     </KeybindingProvider>

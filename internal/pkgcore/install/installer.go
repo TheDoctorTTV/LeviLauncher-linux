@@ -81,6 +81,11 @@ type Options struct {
 	DryRun bool
 	// IgnoreScripts drops the hooks of the package.
 	IgnoreScripts bool
+	// SkipHooks drops the hook commands of the package only, as for a
+	// package whose hook commands the user did not let run; unlike
+	// IgnoreScripts, the operation still runs the hook commands of other
+	// packages, so the deletions an uninstall plans still run.
+	SkipHooks bool
 	// OverridableOwners are the folded identities (ref.Fold) of the
 	// installed packages whose files the package may override: its strict
 	// transitive dependencies (protocol/workspace.md §4).
@@ -206,6 +211,9 @@ func describeAsset(entry *pkgmodel.Entry, i int) string {
 		return "unknown"
 	}
 	asset := entry.Assets[i]
+	if asset.Embedded() {
+		return fmt.Sprintf("type \"%s\", the file '%s' of the archive of the package", asset.Type, asset.Src)
+	}
 	if asset.Type == pkgmodel.AssetSelf || len(asset.URLs) == 0 {
 		return fmt.Sprintf("type \"%s\", the archive of the package itself", asset.Type)
 	}
@@ -257,6 +265,10 @@ func (in *Installer) PlanInstall(ctx context.Context, view *View, opts Options, 
 		var src archive.Source
 		if asset.Type == pkgmodel.AssetSelf {
 			src, err = pkg.Archive, pkg.SelfErr
+		} else if asset.Embedded() {
+			if err = pkg.SelfErr; err == nil {
+				src, err = archive.OpenEmbeddedZip(pkg.Archive, asset.Src)
+			}
 		} else {
 			src, err = pkg.OpenAsset(asset.URLs)
 		}
@@ -321,7 +333,7 @@ func (in *Installer) PlanInstall(ctx context.Context, view *View, opts Options, 
 
 	// pre_install, the writes, post_install.
 	var steps []Step
-	if !opts.IgnoreScripts && len(entry.Hooks.PreInstall) > 0 {
+	if !opts.IgnoreScripts && !opts.SkipHooks && len(entry.Hooks.PreInstall) > 0 {
 		steps = append(steps, &ScriptStep{Stage: "pre_install", Commands: entry.Hooks.PreInstall})
 	}
 	owned := []string{}
@@ -333,7 +345,7 @@ func (in *Installer) PlanInstall(ctx context.Context, view *View, opts Options, 
 			owned = append(owned, w.target)
 		}
 	}
-	if !opts.IgnoreScripts && len(entry.Hooks.PostInstall) > 0 {
+	if !opts.IgnoreScripts && !opts.SkipHooks && len(entry.Hooks.PostInstall) > 0 {
 		steps = append(steps, &ScriptStep{Stage: "post_install", Commands: entry.Hooks.PostInstall})
 	}
 
@@ -348,11 +360,14 @@ func (in *Installer) plan(ctx context.Context, pkg *Package, m *mounted, root st
 	entry := pkg.Entry
 	lbl := label(pkg.Identity(), pkg.Version)
 
-	modDirectory := ""
-	if mcmod := entry.McmodAsset(); mcmod >= 0 {
+	// Each asset of type "mcmod" goes to mods/<its mod name>/; only the
+	// entry of a modpack has more than one. The first is the mod of the
+	// package, as the solver read it.
+	modDirectories := map[int]string{}
+	for n, mcmod := range entry.McmodAssets() {
 		var modName string
 		var err error
-		if pkg.ModName != nil {
+		if n == 0 && pkg.ModName != nil {
 			modName, err = pkg.ModName(ctx)
 		} else {
 			modName, err = ReadModName(m.sources[mcmod], lbl)
@@ -360,7 +375,7 @@ func (in *Installer) plan(ctx context.Context, pkg *Package, m *mounted, root st
 		if err != nil {
 			return nil, nil, err
 		}
-		modDirectory = pkgmodel.ModsDir + "/" + modName + "/"
+		modDirectories[mcmod] = pkgmodel.ModsDir + "/" + modName + "/"
 	}
 
 	// Target (workspace-relative) -> asset and key. Later writes of the same
@@ -376,6 +391,22 @@ func (in *Installer) plan(ctx context.Context, pkg *Package, m *mounted, root st
 	targets := map[string]source{}
 	unowned := false
 	add := func(target string, asset int, key string) error {
+		// A path below a directory of the Bedrock layout outside the
+		// workspace is recorded as its absolute path.
+		if _, external := in.externalRoot(target); external {
+			cleaned, ok := in.cleanExternal(target)
+			if !ok {
+				return &Error{Msg: fmt.Sprintf("Cannot install %s: it places a file at '%s', which is not a"+
+					" valid path. Report this to the author of the package.", lbl, target)}
+			}
+			k := pathKey(cleaned)
+			if _, ok := targets[k]; !ok {
+				order = append(order, k)
+				first[k] = cleaned
+			}
+			targets[k] = source{cleaned, asset, key, unowned}
+			return nil
+		}
 		// "a/./b" is "a/b". Windows drops trailing dots and spaces, which
 		// would alias another path, e.g. one in .lip or owned by another
 		// package, and takes ':' for an alternate data stream.
@@ -464,7 +495,7 @@ func (in *Installer) plan(ctx context.Context, pkg *Package, m *mounted, root st
 
 		if asset.Type == pkgmodel.AssetMcmod {
 			for _, f := range files {
-				if err := add(modDirectory+f.path, i, f.path); err != nil {
+				if err := add(modDirectories[i]+f.path, i, f.path); err != nil {
 					return nil, nil, err
 				}
 			}
@@ -554,7 +585,8 @@ func (in *Installer) plan(ctx context.Context, pkg *Package, m *mounted, root st
 	for _, k := range order {
 		s := targets[k]
 		full := fullPath(root, s.target)
-		if !isInside(root, full) {
+		bound := in.boundary(root, full)
+		if !isInside(bound, full) {
 			return nil, nil, &Error{Msg: fmt.Sprintf("Cannot install %s: its package file places a file at"+
 				" '%s', which is outside the workspace. Report this to the author of the package.",
 				lbl, s.target)}
@@ -564,7 +596,7 @@ func (in *Installer) plan(ctx context.Context, pkg *Package, m *mounted, root st
 				" directory of that name is in the way. Move or delete that directory, then try"+
 				" again.", lbl, s.target)}
 		}
-		for parent, ok := parentDir(full); ok && isInside(root, parent) &&
+		for parent, ok := parentDir(full); ok && isInside(bound, parent) &&
 			!checkedDirectories[pathKey(parent)]; parent, ok = parentDir(parent) {
 			checkedDirectories[pathKey(parent)] = true
 			if view.FileExists(parent) {
@@ -693,7 +725,11 @@ func (in *Installer) PlanUninstall(ctx context.Context, view *View, opts Options
 		if !ok {
 			file = ""
 		}
-		if !isSafeRelativePath(file) || in.aliasesOnWindows(file) || IsMetaPath(file) ||
+		if _, external := in.externalRoot(file); external {
+			if file, ok = in.cleanExternal(file); !ok || ownedByAnother(file) {
+				continue
+			}
+		} else if !isSafeRelativePath(file) || in.aliasesOnWindows(file) || IsMetaPath(file) ||
 			ownedByAnother(file) {
 			continue
 		}
@@ -749,7 +785,7 @@ func (in *Installer) PlanUninstall(ctx context.Context, view *View, opts Options
 	}
 
 	var steps []Step
-	if !opts.IgnoreScripts && len(entry.Hooks.PreUninstall) > 0 {
+	if !opts.IgnoreScripts && !opts.SkipHooks && len(entry.Hooks.PreUninstall) > 0 {
 		steps = append(steps, &ScriptStep{Stage: "pre_uninstall", Commands: entry.Hooks.PreUninstall})
 	}
 
@@ -788,7 +824,8 @@ func (in *Installer) PlanUninstall(ctx context.Context, view *View, opts Options
 
 	// 4. Directories that became empty because of the deletions above.
 	for _, path := range append(append([]string(nil), files...), directories...) {
-		for dir, ok := parentDir(fullPath(root, path)); ok && isInside(root, dir); dir, ok = parentDir(dir) {
+		full := fullPath(root, path)
+		for dir, ok := parentDir(full); ok && isInside(in.boundary(root, full), dir); dir, ok = parentDir(dir) {
 			if !view.DirectoryExists(dir) {
 				break
 			}
@@ -810,7 +847,7 @@ func (in *Installer) PlanUninstall(ctx context.Context, view *View, opts Options
 		steps = append(steps, &DeleteMatchesStep{OwnedFiles: ownedToDelete, Purge: purge})
 	}
 
-	if !opts.IgnoreScripts && len(entry.Hooks.PostUninstall) > 0 {
+	if !opts.IgnoreScripts && !opts.SkipHooks && len(entry.Hooks.PostUninstall) > 0 {
 		steps = append(steps, &ScriptStep{Stage: "post_uninstall", Commands: entry.Hooks.PostUninstall})
 	}
 
@@ -1224,7 +1261,8 @@ func (in *Installer) deleteMatches(ctx context.Context, plan *Plan, step *Delete
 		}
 	}
 	for _, path := range append(deleted, directories...) {
-		for dir, ok := parentDir(fullPath(plan.Root, path)); ok && isInside(plan.Root, dir); dir, ok = parentDir(dir) {
+		full := fullPath(plan.Root, path)
+		for dir, ok := parentDir(full); ok && isInside(in.boundary(plan.Root, full), dir); dir, ok = parentDir(dir) {
 			if IsModsDirectory(relativePath(plan.Root, dir)) {
 				break
 			}

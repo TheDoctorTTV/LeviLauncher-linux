@@ -25,9 +25,11 @@ import (
 	"github.com/liteldev/LeviLauncher/internal/launch"
 	"github.com/liteldev/LeviLauncher/internal/leviloader"
 	"github.com/liteldev/LeviLauncher/internal/mcservice"
+	"github.com/liteldev/LeviLauncher/internal/modindex"
 	"github.com/liteldev/LeviLauncher/internal/packages"
 	"github.com/liteldev/LeviLauncher/internal/pkgmgr"
 	"github.com/liteldev/LeviLauncher/internal/registry"
+	"github.com/liteldev/LeviLauncher/internal/resourcemeta"
 	"github.com/liteldev/LeviLauncher/internal/storage"
 	"github.com/liteldev/LeviLauncher/internal/types"
 	"github.com/liteldev/LeviLauncher/internal/update"
@@ -135,6 +137,31 @@ func (a *Minecraft) InstallPackage(targetName string, identifier string, version
 	return mcservice.InstallPackage(a.ctx, targetName, identifier, version)
 }
 
+// CurseForgeInstallsAsPackage reports whether a CurseForge file named
+// fileName installs into the instance as a package (InstallCurseForgeFile);
+// otherwise it is downloaded and imported.
+func (a *Minecraft) CurseForgeInstallsAsPackage(targetName string, fileName string) bool {
+	return mcservice.CurseForgeInstallsAsPackage(targetName, fileName)
+}
+
+// GetCurseForgeFileGroups maps each file of files that installs together
+// with other files of its project to the ids of all of them.
+func (a *Minecraft) GetCurseForgeFileGroups(files []cursetypes.File) map[int64][]int64 {
+	return mcservice.CurseForgeFileGroups(files)
+}
+
+// InstallCurseForgeFile installs a file of a CurseForge project into an
+// instance as the package curseforge.com/<projectID>.
+func (a *Minecraft) InstallCurseForgeFile(targetName string, projectID int64, fileID int64, releaseType int64) string {
+	return mcservice.InstallCurseForgeFile(a.ctx, targetName, projectID, fileID, releaseType)
+}
+
+// EnsureArke installs Arke, which runs Java Edition shader packs, into an
+// instance unless it is installed, before a shader pack is installed.
+func (a *Minecraft) EnsureArke(targetName string) string {
+	return mcservice.EnsureArke(a.ctx, targetName)
+}
+
 // InstallLocalPackage installs a package from a local ZIP archive, directory
 // or lip.toml into an instance.
 func (a *Minecraft) InstallLocalPackage(targetName string, path string) string {
@@ -151,6 +178,12 @@ func (a *Minecraft) GetPackageInstallState(targetName string, identifier string)
 
 func (a *Minecraft) GetPackageInstallStates(targetName string, identifiers []string) []types.PackageInstallStateEntry {
 	return mcservice.GetPackageInstallStates(a.ctx, targetName, identifiers)
+}
+
+// GetInstalledPackageStates returns the instance's installed packages with the
+// mod folders the workspace records for each.
+func (a *Minecraft) GetInstalledPackageStates(targetName string) []types.PackageInstallStateEntry {
+	return mcservice.GetInstalledPackageStates(a.ctx, targetName)
 }
 
 type KnownFolder struct {
@@ -217,6 +250,7 @@ type Minecraft struct {
 	contentManager contentService
 	localImages    *localImageRegistry
 	launcherStarts launcherStartState
+	resourceMeta   *resourcemeta.Service
 }
 
 type launchService interface {
@@ -255,6 +289,8 @@ type MinecraftDeps struct {
 }
 
 func NewMinecraft() *Minecraft {
+	// The launcher window asks about the hook commands of packages.
+	pkgmgr.ConfirmHooksUI = pkgmgr.WindowConfirmHooks
 	return NewMinecraftWithDeps(MinecraftDeps{})
 }
 
@@ -287,7 +323,48 @@ func NewMinecraftWithDeps(deps MinecraftDeps) *Minecraft {
 		launcher:       launcher,
 		contentManager: contentManager,
 		localImages:    newLocalImageRegistry(),
+		resourceMeta:   newResourceMetaService(curseClient),
 	}
+}
+
+// newResourceMetaService describes packages from the mod catalogue and
+// CurseForge (with curseClient), cached in the launcher's cache folder.
+func newResourceMetaService(curseClient client.CurseClient) *resourcemeta.Service {
+	return &resourcemeta.Service{
+		Path: filepath.Join(apppath.CacheDir(), "resource-meta.v1.json"),
+		Fetch: resourcemeta.Fetchers{
+			Catalog: func(ctx context.Context, id string) (*modindex.Detail, error) {
+				return modindex.NewClient().FetchDetail(ctx, id)
+			},
+			CatalogStats: func(ctx context.Context) (map[string]modindex.IndexStats, error) {
+				return modindex.NewClient().FetchIndexStats(ctx)
+			},
+			CurseForge: func(ctx context.Context, ids []int64) ([]cursetypes.ModData, error) {
+				res, err := curseClient.GetModsByIDs(ctx, &client.GetModsByIdsListRequest{ModIds: ids})
+				if err != nil {
+					return nil, err
+				}
+				if res == nil {
+					return nil, nil
+				}
+				return res.Data, nil
+			},
+		},
+	}
+}
+
+// GetResourceMetas gives how the resource markets (the mod catalogue and
+// CurseForge) describe the package ids they have, from the cache while it
+// is fresh; refresh fetches them again. Offline, the cached ones are given.
+func (a *Minecraft) GetResourceMetas(ids []string, refresh bool) []types.ResourceMeta {
+	if a == nil || a.resourceMeta == nil {
+		return []types.ResourceMeta{}
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.resourceMeta.Get(ctx, ids, refresh)
 }
 
 func (a *Minecraft) GetPackageReadme(projectURL string) (string, error) {
@@ -525,6 +602,18 @@ func (a *Minecraft) SetDisableDiscordRPC(disable bool) string {
 }
 
 func (a *Minecraft) GetEnableBetaUpdates() bool { return mcservice.GetEnableBetaUpdates() }
+
+// GetRunHooks returns run_hooks: whether package operations run the hook
+// commands of packages.
+func (a *Minecraft) GetRunHooks() bool { return mcservice.GetRunHooks() }
+
+func (a *Minecraft) SetRunHooks(enabled bool) string { return mcservice.SetRunHooks(enabled) }
+
+// AnswerHooksConfirmation answers a package_hooks_confirm event: yes runs the
+// hook commands it listed, no skips them and the operation goes on.
+func (a *Minecraft) AnswerHooksConfirmation(requestID string, yes bool) bool {
+	return pkgmgr.AnswerHooksConfirmation(requestID, yes)
+}
 
 func (a *Minecraft) SetEnableBetaUpdates(enable bool) string {
 	return mcservice.SetEnableBetaUpdates(enable)

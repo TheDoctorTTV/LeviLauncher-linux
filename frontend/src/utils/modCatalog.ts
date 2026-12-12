@@ -46,8 +46,13 @@ export interface ModCatalogEntry {
   stars: number;
   /** How many times it was downloaded; undefined when the index does not say. */
   downloads?: number;
-  /** How popular it is among the mods of the index, as levimc.org/mods computes it. */
-  popularity: number;
+  /**
+   * Its rank among all the mods of the index (popularityRanks): 0 is the
+   * most popular; the popularity sort puts the lowest first.
+   */
+  percentile: number;
+  /** The displayed popularity (popularityRanks); 0 when unknown. */
+  heat: number;
   /** SPDX id, as GitHub reports it. */
   license?: string;
   updated: string;
@@ -57,14 +62,30 @@ export interface ModCatalogEntry {
   requiredBy: number;
   /** Position in the index (its default order: "relevance" without a search). */
   order: number;
+  /**
+   * Whether the latest version is a modpack (an entry of it has `@modpack`):
+   * the index's `modpack: true`, absent otherwise.
+   */
+  modpack: boolean;
+  /**
+   * What the latest version installs (the index's `kinds`): `["modpack"]`
+   * alone, else any of mod, addon and world, in {@link MOD_CATEGORIES}' order.
+   * An index without `kinds` gives `["modpack"]` or `["mod"]` by `modpack`.
+   * See {@link categoriesOf}.
+   */
+  kinds: ModCategory[];
 }
 
 /** An entry of a variant of a version. */
 export interface PackageEntry {
   side: ModSide;
   platform: string;
-  /** Dependency key (`<id>[#<variant>]`) → version range. */
+  /** Dependency key (`<id>[#<variant>]`) → version range, without the virtual dependencies. */
   deps: Record<string, string>;
+  /** Whether `deps` has the virtual dependency `@modpack`: the entry is that of a modpack. */
+  modpack: boolean;
+  /** The range of its dependency on the client game (`github.com/LiteLDev/minecraft`), which is not in `deps`. */
+  game?: string;
 }
 
 /** A version of a mod's detail (`versions[]`, newest first). */
@@ -74,9 +95,20 @@ export interface PackageVersion {
   released?: string;
   releaseUrl: string;
   manifestUrl: string;
+  /** 4 for a version read from a `lip.toml`; absent for one read from a `tooth.json` (format 3 and older). */
+  format?: number;
   info: { name: string; description: string; tags: string[]; logo?: string };
-  /** Variant name (`""`: the default) → its entries. */
+  /**
+   * Variant name (`""`: the default) → its entries, a `tooth.json` version's
+   * legacy client variants folded ({@link foldLegacyClientVariants}).
+   */
   variants: Record<string, PackageEntry[]>;
+  /**
+   * The client game versions (`major.minor.patch`, newest first) the
+   * catalogue says the version runs on, worked out along its dependencies
+   * (`games.client`); absent when the catalogue gives none.
+   */
+  clientGames?: string[];
 }
 
 /** A mod another one refers to. */
@@ -140,13 +172,34 @@ const sides = (value: unknown): ModSide[] => {
   return MOD_SIDES.filter((s) => list.includes(s));
 };
 
+/** The virtual dependency that marks the entry of a modpack, and its only value (lip.toml(5), "Keys"). */
+export const MODPACK_KEY = "@modpack";
+export const MODPACK_RANGE = "*";
+
+/** Whether a key of `deps` is a virtual dependency: it starts with `@` and names no package. */
+export const isVirtualDependency = (key: string): boolean => key.trim().startsWith("@");
+
+/** A key of `deps` without a path prefix ("bds", "LeviLamina#client") is `github.com/LiteLDev/<name>`. */
+export const expandBare = (key: string): string => {
+  const k = key.trim();
+  return /^[^/#@]+([#@]|$)/.test(k) ? `github.com/LiteLDev/${k}` : k;
+};
+
+/** Whether a key of `deps` is a game dependency (the client or the server), a virtual package never fetched. */
+export const isGameDependency = (key: string): boolean =>
+  /^github\.com\/liteldev\/(minecraft|bds)$/i.test(expandBare(key));
+
+/** A package id or identity as the user sees it: without `levimc.internal/`. Never a key to look a package up by. */
+export const displayPackageId = (id: string): string => (id || "").replace(/^levimc\.internal\//i, "");
+
+/** The dependencies of `deps`, written in full, without the virtual ones and the game dependencies. */
 const rangeMap = (value: unknown): Record<string, string> => {
   const out: Record<string, string> = {};
   if (!isRecord(value)) return out;
   for (const [key, range] of Object.entries(value)) {
-    const k = key.trim();
+    const k = expandBare(key);
     const r = str(range);
-    if (k && r) out[k] = r;
+    if (k && r && !isVirtualDependency(k) && !isGameDependency(k)) out[k] = r;
   }
   return out;
 };
@@ -172,7 +225,8 @@ export function parseModCatalog(json: unknown): ModCatalogEntry[] {
       deps: rangeMap(mod.deps),
       stars: num(mod.stars),
       downloads: typeof mod.downloads === "number" && Number.isFinite(mod.downloads) ? mod.downloads : undefined,
-      popularity: 0,
+      percentile: 1,
+      heat: 0,
       license: optStr(mod.license),
       updated: str(mod.updated),
       created: optStr(mod.created),
@@ -180,35 +234,54 @@ export function parseModCatalog(json: unknown): ModCatalogEntry[] {
       json: str(mod.json),
       requiredBy: num(mod.requiredBy),
       order: out.length,
+      modpack: mod.modpack === true,
+      kinds: kindsOf(mod.kinds, mod.modpack === true),
     });
   }
-  const scores = popularityScores(out.map((m) => m.stars), out.map((m) => m.downloads));
-  out.forEach((m, i) => (m.popularity = scores[i]));
+  // Ranked among the whole index, before the launcher's side and platform.
+  const ranks = popularityRanks(out.map((m) => m.stars), out.map((m) => m.downloads ?? 0));
+  out.forEach((m, i) => {
+    m.percentile = ranks[i].percentile;
+    m.heat = ranks[i].heat;
+  });
   return out;
 }
 
+/** How popular a mod is among the mods of the index (popularityRanks). */
+export interface PopularityRank {
+  /** k / N: 0 is the most popular. */
+  percentile: number;
+  /** The displayed popularity value. */
+  heat: number;
+}
+
 /**
- * How popular each mod is, as levimc.org/mods computes it: with
- * z(x) = (ln(1 + x) - mean) / sd over the mods (0 when sd is 0), the mean of
- * z of the stars (fitted on every mod) and z of the downloads (fitted on the
- * mods that have a count; a mod without one takes z of its stars for both),
- * rounded half up to three decimals.
+ * Ranks each mod by its stars and downloads (a missing count is 0) among
+ * all the mods of the index, as every client of the catalogue does (the
+ * site, lip, the launchers; internal/modindex.Ranks): k is how many mods
+ * have more stars or more downloads than it, whichever is more, the
+ * percentile is k / N and the heat is round(sqrt((S[k]+1) * (D[k]+1))) - 1
+ * with S and D the stars and downloads sorted most first.
  */
-export function popularityScores(stars: number[], downloads: (number | undefined)[]): number[] {
-  const fit = (values: number[]) => {
-    if (!values.length) return (_: number) => 0;
-    const logs = values.map((v) => Math.log(1 + v));
-    const mean = logs.reduce((a, b) => a + b, 0) / logs.length;
-    const sd = Math.sqrt(logs.reduce((a, b) => a + (b - mean) ** 2, 0) / logs.length);
-    return (v: number) => (sd > 0 ? (Math.log(1 + v) - mean) / sd : 0);
+export function popularityRanks(stars: readonly number[], downloads: readonly number[]): PopularityRank[] {
+  const n = stars.length;
+  const desc = (values: readonly number[]) => [...values].sort((a, b) => b - a);
+  const s = desc(stars);
+  const d = desc(stars.map((_, i) => downloads[i] ?? 0));
+  // How many values of a list sorted most first exceed v.
+  const above = (list: number[], v: number) => {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid] > v) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
   };
-  const zStars = fit(stars);
-  const zDownloads = fit(downloads.filter((d): d is number => d !== undefined));
-  return stars.map((s, i) => {
-    const ofStars = zStars(s);
-    const d = downloads[i];
-    const ofDownloads = d === undefined ? ofStars : zDownloads(d);
-    return Math.floor(((ofStars + ofDownloads) / 2) * 1000 + 0.5) / 1000;
+  return stars.map((mine, i) => {
+    const k = Math.max(above(s, mine), above(d, downloads[i] ?? 0));
+    return { percentile: k / n, heat: Math.round(Math.sqrt((s[k] + 1) * (d[k] + 1))) - 1 };
   });
 }
 
@@ -217,7 +290,16 @@ const parseEntry = (value: unknown): PackageEntry | null => {
   const side = str(value.side).toLowerCase();
   const platform = str(value.platform);
   if (!isSide(side) || !platform) return null;
-  return { side, platform, deps: rangeMap(value.deps) };
+  const modpack = isRecord(value.deps) && str(value.deps[MODPACK_KEY]) === MODPACK_RANGE;
+  // The game dependency of a client entry is no package: rangeMap leaves it
+  // out, and it is kept apart as the range of the client game.
+  let game = "";
+  if (isRecord(value.deps)) {
+    for (const [key, range] of Object.entries(value.deps)) {
+      if (isGameDependency(key) && isClientGameKey(expandBare(key))) game = str(range);
+    }
+  }
+  return { side, platform, deps: rangeMap(value.deps), modpack, ...(game ? { game } : {}) };
 };
 
 const parseVariants = (value: unknown): Record<string, PackageEntry[]> => {
@@ -253,14 +335,21 @@ export function parseCatalogModDetail(json: unknown): CatalogModDetail | null {
     const info = isRecord(v.info) ? v.info : {};
     versions.push({
       version,
-      prerelease: v.prerelease === true,
+      // A pre-release is a version with a semver pre-release part ("-"),
+      // as everywhere in the catalogue's clients.
+      prerelease: version.includes("-"),
       released: optStr(v.released),
       releaseUrl: str(v.releaseUrl),
       manifestUrl: str(v.manifestUrl),
+      ...(typeof v.format === "number" ? { format: v.format } : {}),
       info: { name: str(info.name), description: str(info.description), tags: strings(info.tags), logo: optStr(info.logo) },
       variants: parseVariants(v.variants),
+      ...(isRecord(v.games) && strings(v.games.client).length > 0
+        ? { clientGames: strings(v.games.client) }
+        : {}),
     });
   }
+  for (const v of versions) v.variants = foldLegacyClientVariants(v);
   const latest = isRecord(json.latest) ? json.latest : {};
   const dependencies: Record<string, CatalogModRef> = {};
   if (isRecord(json.dependencies)) {
@@ -289,7 +378,7 @@ export function parseCatalogModDetail(json: unknown): CatalogModDetail | null {
     platform: strings(json.platform),
     gameVersions: strings(json.gameVersions),
     tags: strings(json.tags),
-    latest: { variant: typeof latest.variant === "string" ? latest.variant : "", version: str(latest.version), install: str(latest.install) },
+    latest: { variant: typeof latest.variant === "string" ? foldVariantName(latest.variant) : "", version: str(latest.version), install: str(latest.install) },
     readmes: Array.isArray(json.readmes)
       ? json.readmes.filter(isRecord).map((r) => ({ file: str(r.file), lang: typeof r.lang === "string" ? r.lang : null, text: typeof r.text === "string" ? r.text : "" }))
       : [],
@@ -297,6 +386,75 @@ export function parseCatalogModDetail(json: unknown): CatalogModDetail | null {
     dependencies,
     requiredBy: Array.isArray(json.requiredBy) ? json.requiredBy.map(parseRef).filter((r): r is CatalogModRef => r !== null) : [],
   };
+}
+
+// Legacy client variants. A version read from a `tooth.json` (format 3 and
+// older) keeps its server build in the variant `""` and its client build in
+// `client`, or in `client_<y>` next to `<y>`; one read from a `lip.toml` has
+// both builds in `""` (or `<y>`). Version 5 of the catalogue folds them (as
+// levimc.org/mods shows them); version 4 does not. The launcher folds them
+// either way, never names them to the user, and asks the package engine for
+// the legacy variant when it installs a `tooth.json` version (the backend's
+// modindex.InstallVariant), since that is where the client build is.
+
+/** The variant a legacy client variant stands for (`client` → `""`, `client_lua` → `lua`); `null` for any other name. */
+export function legacyClientBase(name: string): string | null {
+  if (name === "client") return "";
+  return /^client_[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) ? name.slice("client_".length) : null;
+}
+
+/** A variant name as the launcher shows it: a legacy client variant as its base. */
+export const foldVariantName = (name: string): string => legacyClientBase(name) ?? name;
+
+/**
+ * An identifier (`<id>#<variant>`) as the launcher shows it: `<id>#client`
+ * as `<id>#` (the default variant), `<id>#client_<y>` as `<id>#<y>`. Without
+ * `#` it is as it is.
+ */
+export function foldVariantIdentifier(identifier: string): string {
+  const hash = identifier.indexOf("#");
+  if (hash < 0) return identifier;
+  return `${identifier.slice(0, hash)}#${foldVariantName(identifier.slice(hash + 1))}`;
+}
+
+/** An installed identity as the launcher shows it: `<id>#client` as `<id>`, `<id>#client_<y>` as `<id>#<y>`. */
+export function displayIdentity(identity: string): string {
+  const folded = foldVariantIdentifier(identity);
+  return folded.endsWith("#") && folded !== identity ? folded.slice(0, -1) : folded;
+}
+
+/**
+ * A version's variants with its legacy client variants folded: for a
+ * `tooth.json` version, `client` (or `client_<y>`) with a client entry is
+ * part of `""` (or `<y>`), its client entries taking the place of the
+ * base's on their platforms, its server entries left out. One without a
+ * client entry stays; a `lip.toml` version, or one already folded, is as it
+ * is.
+ */
+export function foldLegacyClientVariants(version: Pick<PackageVersion, "format" | "variants">): Record<string, PackageEntry[]> {
+  if ((version.format ?? 0) >= 4) return version.variants;
+  const out: Record<string, PackageEntry[]> = { ...version.variants };
+  for (const name of Object.keys(version.variants).sort()) {
+    const base = legacyClientBase(name);
+    const entries = version.variants[name];
+    if (base === null || !entries.some((e) => e.side === "client")) continue;
+    const client = entries.filter((e) => e.side === "client");
+    const platforms = new Set(client.map((e) => e.platform.toLowerCase()));
+    out[base] = [...(out[base] ?? []).filter((e) => !(e.side === "client" && platforms.has(e.platform.toLowerCase()))), ...client];
+    delete out[name];
+  }
+  return out;
+}
+
+/**
+ * Whether a detail's latest version (the one `latest` names, else the
+ * newest) is a modpack: an entry of it has `@modpack`. The index says so
+ * itself (`modpack: true`); a detail has no such flag.
+ */
+export function detailIsModpack(detail: Pick<CatalogModDetail, "latest" | "versions">): boolean {
+  const want = detail.latest.version;
+  const latest = (want && detail.versions.find((v) => v.version === want)) || detail.versions[0];
+  return !!latest && Object.values(latest.variants).some((entries) => entries.some((e) => e.modpack));
 }
 
 /** The owner segment of an id (`github.com/<owner>/<repo>`). */
@@ -321,6 +479,16 @@ export function splitDependency(key: string): { id: string; variant: string } {
 /** The dependency key names LeviLamina (any variant, any case). */
 export const isLeviLaminaKey = (key: string): boolean =>
   splitDependency(key.trim()).id.toLowerCase() === LEVILAMINA_ID.toLowerCase();
+
+/**
+ * The client game (lip-package(7), "The client game"): a virtual package,
+ * never read from a repository, that the game of the instance satisfies.
+ */
+export const CLIENT_GAME_ID = "github.com/LiteLDev/minecraft";
+
+/** The dependency key names the client game (any variant or ref, any case). Mirrors pkgmodel.IsClientGame. */
+export const isClientGameKey = (key: string): boolean =>
+  splitDependency(key.trim()).id.split("@")[0].toLowerCase() === CLIENT_GAME_ID.toLowerCase();
 
 /** An entry runs on the side and the platform. */
 export const entryMatches = (entry: PackageEntry, side: ModSide, platform: string): boolean =>
@@ -368,8 +536,14 @@ export interface PackageVariantFile {
   deps: Record<string, string>;
   /** The LeviLamina ranges of {@link deps}. */
   llRanges: string[];
+  /** The ranges of {@link deps} on the client game ({@link CLIENT_GAME_ID}). */
+  gameRanges: string[];
   /** The other dependencies. */
   otherDeps: Record<string, string>;
+  /** Whether the version is a modpack: an entry has `@modpack`. */
+  modpack: boolean;
+  /** The catalogue's client games of the version ({@link PackageVersion.clientGames}). */
+  games?: string[];
 }
 
 /** The versions (newest first, as the detail lists them) of a variant that has an entry for the side and platform. */
@@ -381,15 +555,21 @@ export function variantFiles(detail: Pick<CatalogModDetail, "versions">, variant
     const deps: Record<string, string> = {};
     const otherDeps: Record<string, string> = {};
     const llRanges: string[] = [];
+    const gameRanges: string[] = [];
     for (const e of entries) {
+      if (e.game && !gameRanges.includes(e.game)) gameRanges.push(e.game);
       for (const [key, range] of Object.entries(e.deps)) {
         deps[key] = range;
         if (isLeviLaminaKey(key)) {
           if (!llRanges.includes(range)) llRanges.push(range);
+        } else if (isClientGameKey(key)) {
+          if (!gameRanges.includes(range)) gameRanges.push(range);
         } else otherDeps[key] = range;
       }
     }
-    out.push({ version: v.version, prerelease: v.prerelease, released: v.released, deps, llRanges, otherDeps });
+    const modpack = entries.some((e) => e.modpack);
+    out.push({ version: v.version, prerelease: v.prerelease, released: v.released, deps, llRanges, gameRanges, otherDeps, modpack,
+      ...(side === "client" && v.clientGames?.length ? { games: v.clientGames } : {}) });
   }
   return out;
 }
@@ -873,8 +1053,38 @@ export interface ModFacet {
 
 export const EMPTY_FACET: ModFacet = { inc: [], exc: [] };
 
+/**
+ * What a mod is (the site's Category filter): a modpack when its latest
+ * version is one, and then nothing else; otherwise any of a mod, an add-on
+ * (behavior or resource packs) and a world.
+ */
+export type ModCategory = "mod" | "modpack" | "addon" | "world";
+
+/** The categories, in the order the Category filter lists them. */
+export const MOD_CATEGORIES: readonly ModCategory[] = ["mod", "modpack", "addon", "world"];
+
+export const isModCategory = (value: string): value is ModCategory => (MOD_CATEGORIES as readonly string[]).includes(value);
+
+/** The index's `kinds`: the known ones, each once, in {@link MOD_CATEGORIES}' order; without any, `modpack` or `mod`. */
+function kindsOf(value: unknown, modpack: boolean): ModCategory[] {
+  const kinds = Array.isArray(value) ? MOD_CATEGORIES.filter((c) => value.includes(c)) : [];
+  if (kinds.includes("modpack")) return ["modpack"];
+  return kinds.length ? kinds : [modpack ? "modpack" : "mod"];
+}
+
+/** A mod's categories: its kinds (a mod in each of them). */
+export const categoriesOf = (entry: Pick<ModCatalogEntry, "kinds">): readonly ModCategory[] => entry.kinds;
+
+/** Category filter values as the site's `category=` reads them: known ones in any case, each once, in {@link MOD_CATEGORIES}' order. */
+export function categoryValues(values: readonly string[]): ModCategory[] {
+  const lower = values.map((v) => v.trim().toLowerCase());
+  return MOD_CATEGORIES.filter((c) => lower.includes(c));
+}
+
 export interface PackageQueryState {
   q: string;
+  /** Categories: any of them (OR); none is every mod. */
+  category: ModCategory[];
   /** Game versions: any of them (OR). */
   gv: string[];
   /** Sides: any of them (OR); the launcher forces its side instead. */
@@ -894,6 +1104,7 @@ export interface PackageQueryState {
 
 export const DEFAULT_QUERY_STATE: PackageQueryState = {
   q: "",
+  category: [],
   gv: [],
   side: [],
   platform: [],
@@ -939,6 +1150,7 @@ export function toggleValue(values: readonly string[], value: string): string[] 
 /** How many filters are on: search and sort do not count. */
 export function filterCount(state: PackageQueryState): number {
   return (
+    state.category.length +
     state.gv.length +
     state.side.length +
     state.platform.length +
@@ -983,12 +1195,13 @@ function factsOf(e: ModCatalogEntry): Facts {
   return facts;
 }
 
-type Filters = Pick<PackageQueryState, "gv" | "side" | "platform" | "tags" | "license" | "dep" | "author">;
+type Filters = Pick<PackageQueryState, "category" | "gv" | "side" | "platform" | "tags" | "license" | "dep" | "author">;
 
 /** Whether a mod passes the filters (the search is applied apart, see {@link searchCatalog}). */
 export function matchesFilters(e: ModCatalogEntry, f: Filters): boolean {
   const facts = factsOf(e);
   return (
+    (!f.category.length || categoriesOf(e).some((c) => f.category.includes(c))) &&
     (!f.gv.length || f.gv.some((v) => e.gameVersions.includes(v))) &&
     (!f.side.length || f.side.some((s) => e.side.includes(s))) &&
     (!f.platform.length || f.platform.some((p) => facts.platform.has(p.toLowerCase()))) &&
@@ -1011,15 +1224,14 @@ const time = (iso: string | undefined) => {
  * search ties.
  */
 export function compareEntries(sort: ModSortKey, scores: Map<string, number> | null) {
-  const byStars = (a: ModCatalogEntry, b: ModCatalogEntry) => b.stars - a.stars || time(b.updated) - time(a.updated);
   const byName = (a: ModCatalogEntry, b: ModCatalogEntry) =>
     a.id.toLowerCase() < b.id.toLowerCase() ? -1 : a.id.toLowerCase() > b.id.toLowerCase() ? 1 : 0;
   return (a: ModCatalogEntry, b: ModCatalogEntry): number => {
     let d: number;
     if (sort === "relevance") d = (scores ? (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) : 0) || a.order - b.order;
-    else if (sort === "popularity") d = b.popularity - a.popularity || byStars(a, b);
-    else if (sort === "updated") d = time(b.updated) - time(a.updated) || b.popularity - a.popularity;
-    else d = time(b.created) - time(a.created) || b.popularity - a.popularity;
+    else if (sort === "popularity") d = a.percentile - b.percentile || time(b.updated) - time(a.updated);
+    else if (sort === "updated") d = time(b.updated) - time(a.updated) || a.percentile - b.percentile;
+    else d = time(b.created) - time(a.created) || a.percentile - b.percentile;
     return d || byName(a, b);
   };
 }
@@ -1032,6 +1244,8 @@ export interface LicenseOption {
 }
 
 export interface ModFacetOptions {
+  /** Always every one, in {@link MOD_CATEGORIES}' order. */
+  category: ModCategory[];
   /** Newest first. */
   gv: string[];
   side: ModSide[];
@@ -1069,6 +1283,7 @@ export function facetOptions(entries: readonly ModCatalogEntry[]): ModFacetOptio
       ids: byFrequency(licenses.filter((l): l is string => !!l && licenseFamily(l) === family)),
     }));
   const options: ModFacetOptions = {
+    category: [...MOD_CATEGORIES],
     gv,
     side: MOD_SIDES.filter((id) => entries.some((e) => e.side.includes(id))),
     platform,
@@ -1082,6 +1297,7 @@ export function facetOptions(entries: readonly ModCatalogEntry[]): ModFacetOptio
 }
 
 export interface ModFacetCounts {
+  category: Record<string, number>;
   gv: Record<string, number>;
   side: Record<string, number>;
   platform: Record<string, number>;
@@ -1096,7 +1312,7 @@ export interface PackageQueryResult<T extends ModCatalogEntry = ModCatalogEntry>
   matched: T[];
   /**
    * How many results each filter option would give: an OR group's option
-   * (game version, side, platform, license, author) as if it were the
+   * (category, game version, side, platform, license, author) as if it were the
    * group's only value; an AND group's (tags, dependencies) as if added to
    * the group (an excluded tag as if included instead).
    */
@@ -1123,6 +1339,7 @@ export function runQuery<T extends ModCatalogEntry>(
   const searched = scores ? entries.filter((e) => scores.has(e.id)) : entries;
   const base = extra ? searched.filter(extra) : searched;
   const filters: Filters = {
+    category: state.category,
     gv: state.gv,
     side: state.side,
     platform: state.platform,
@@ -1139,7 +1356,8 @@ export function runQuery<T extends ModCatalogEntry>(
   };
   const has = (values: readonly string[], v: string) => values.some((x) => x.toLowerCase() === v.toLowerCase());
   const options = facetOptions(entries);
-  const counts: ModFacetCounts = { gv: {}, side: {}, platform: {}, tags: {}, license: {}, dep: {}, author: {} };
+  const counts: ModFacetCounts = { category: {}, gv: {}, side: {}, platform: {}, tags: {}, license: {}, dep: {}, author: {} };
+  for (const c of MOD_CATEGORIES) counts.category[c] = count({ category: [c] });
   for (const v of withExtra(options.gv, state.gv)) counts.gv[v] = count({ gv: [v] });
   for (const s of MOD_SIDES) counts.side[s] = count({ side: [s] });
   for (const p of withExtra(options.platform, state.platform)) counts.platform[p] = count({ platform: [p] });

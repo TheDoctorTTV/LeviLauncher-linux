@@ -7,6 +7,7 @@ import {
   LAUNCHER_PLATFORM,
   LAUNCHER_SIDE,
   launcherEntries,
+  detailIsModpack,
   parseModCatalog,
   parseCatalogModDetail,
   preferredVariant,
@@ -120,8 +121,8 @@ export function resolvePlayerDisplayName(
 // ------------------------------------------------------------------ package catalogue
 //
 // The catalogue is levimc.org/mods, read from its JSON at
-// levimc.org/api/v4/mods/ (the keys of package format 4 with "side" and "platform"; /mods/ itself keeps the JSON from
-// before version 4 for older launchers): its index (`index.json`) lists every mod
+// levimc.org/api/v5/mods/ (the keys of package format 4 with "side" and "platform", a tooth.json
+// version's legacy client variants folded; levimc.org keeps version 4 for older launchers): its index (`index.json`) lists every mod
 // with what the filters need, and each mod's detail (`<id>/index.json`) its
 // versions, each with variants of entries {side, platform, deps}. The
 // launcher installs for the client on its platform (modCatalog.ts
@@ -129,7 +130,7 @@ export function resolvePlayerDisplayName(
 // has such an entry, and offers the variants that have one (rule A2 picks
 // the default). The pure logic lives in modCatalog.ts.
 
-const PKG_MODS_BASE_URL = "https://levimc.org/api/v4/mods/";
+const PKG_MODS_BASE_URL = "https://levimc.org/api/v5/mods/";
 const PKG_INDEX_URL = `${PKG_MODS_BASE_URL}index.json`;
 const PKG_DETAIL_FETCH_CONCURRENCY = 8;
 
@@ -146,7 +147,17 @@ export interface PackageFileInfo {
   released?: string;
   dependencies: Record<string, string>;
   llDependencyRanges: string[];
+  /** The ranges of its dependencies on the client game (`github.com/LiteLDev/minecraft`), which the instance's game must satisfy. */
+  gameDependencyRanges?: string[];
+  /**
+   * The client game versions (`major.minor.patch`) the catalogue says the
+   * version runs on, along all its dependencies; when present they decide
+   * instead of {@link gameDependencyRanges}.
+   */
+  games?: string[];
   otherDependencies: Record<string, string>;
+  /** Whether the version is a modpack (`@modpack`). */
+  modpack?: boolean;
 }
 
 export interface PackageVariantDetail extends PackageVariantOption {
@@ -385,6 +396,73 @@ export const isLeviLaminaVersionCompatible = (
   );
 };
 
+/**
+ * The versions of the package of the client game that an instance's game
+ * version is (lip-package(7), "The client game", written as "The server"
+ * writes those of a build a.b.c.d): `release` a.b.c and `patch`
+ * a.b.c-patch.d ("" without a fourth number). "1.21.13001.0" packs the patch
+ * and the hotfix (130 and 1). null when it is not of these forms. Mirrors
+ * pkgmodel.ClientGameVersions.
+ */
+export const clientGameVersions = (
+  game: string,
+): { release: string; patch: string } | null => {
+  const parts = normalizeSemverInput(game).split(".");
+  if (parts.length < 3 || parts.length > 4) return null;
+  if (!parts.every((part) => /^\d+$/.test(part))) return null;
+  const nums = parts.map((part) => Number(part));
+  let patchNumber = nums[2];
+  let hotfix: number | null = null;
+  if (patchNumber >= 1000) {
+    hotfix = patchNumber % 100;
+    patchNumber = Math.floor(patchNumber / 100);
+  } else if (nums.length === 4) {
+    hotfix = nums[3];
+  }
+  const release = `${nums[0]}.${nums[1]}.${patchNumber}`;
+  return { release, patch: hotfix === null ? "" : `${release}-patch.${hotfix}` };
+};
+
+const isVersionInAnyRange = (version: string, expression: string): boolean =>
+  expression
+    .split("||")
+    .some((alternative) => isLeviLaminaVersionInRange(version, alternative));
+
+/**
+ * Whether an instance's game version satisfies any of the ranges of
+ * dependencies on the client game: its version a.b.c does, or a.b.c-patch.d
+ * for a range that names a patch, "||" separating alternatives. Mirrors
+ * modindex.GameCompatible.
+ */
+/**
+ * Whether the catalogue's `games` (`major.minor.patch`) list the game
+ * version `gameVersion` (1.21.130.3 or 1.21.130-patch.3 is 1.21.130).
+ */
+export const gamesIncludeVersion = (games: string[], gameVersion: string): boolean => {
+  const release = (v: string) =>
+    String(v || "").trim().replace(/^v/i, "").split("-")[0].split(".").slice(0, 3).join(".");
+  const target = release(gameVersion);
+  return Boolean(target) && games.some((g) => release(g) === target);
+};
+
+export const isGameVersionCompatible = (
+  gameVersion: string,
+  ranges: string[],
+): boolean => {
+  const versions = clientGameVersions(gameVersion);
+  if (!versions || !Array.isArray(ranges)) return false;
+  return ranges.some((raw) => {
+    const range = String(raw || "").trim();
+    if (!range) return false;
+    if (isVersionInAnyRange(versions.release, range)) return true;
+    return (
+      Boolean(versions.patch) &&
+      range.toLowerCase().includes("-patch") &&
+      isVersionInAnyRange(versions.patch, range)
+    );
+  });
+};
+
 export const isLeviLaminaRangesCompatibleWithAnyVersion = (
   ranges: string[],
   llVersions: string[],
@@ -445,6 +523,23 @@ const projectUrlOf = (identifier: string): string => {
 };
 
 /**
+ * The downloads and popularity of every mod of the last index read, by
+ * lower-case id: those the launcher does not list too (another side or
+ * platform), since they are ranked among the whole index.
+ */
+const indexStats = new Map<string, Pick<ModCatalogEntry, "downloads" | "percentile" | "heat">>();
+
+const rememberIndexStats = (entries: readonly ModCatalogEntry[]) => {
+  indexStats.clear();
+  for (const e of entries) {
+    const key = e.id.toLowerCase();
+    if (!indexStats.has(key)) {
+      indexStats.set(key, { downloads: e.downloads, percentile: e.percentile, heat: e.heat });
+    }
+  }
+};
+
+/**
  * The index entry of a mod known only from its detail (a package page opened
  * directly, a dependency outside the launcher's list): `deps` is the union
  * over the latest version's entries keyed by bare id, the mod itself left
@@ -479,7 +574,11 @@ const entryFromDetail = (detail: CatalogModDetail): ModCatalogEntry => {
         .map(([id, list]) => [id, list.join(" || ")]),
     ),
     stars: detail.stars,
-    popularity: 0,
+    // The index's downloads and rank when it was read; else ranked last,
+    // with no count to show.
+    percentile: 1,
+    heat: 0,
+    ...indexStats.get(detail.id.toLowerCase()),
     license: detail.license,
     updated: detail.updated,
     created: detail.created,
@@ -487,6 +586,9 @@ const entryFromDetail = (detail: CatalogModDetail): ModCatalogEntry => {
     json: "",
     requiredBy: detail.requiredBy.length,
     order: Number.MAX_SAFE_INTEGER,
+    modpack: detailIsModpack(detail),
+    // A detail does not say what else it installs: a modpack or a mod.
+    kinds: detailIsModpack(detail) ? ["modpack"] : ["mod"],
   };
 };
 
@@ -496,7 +598,10 @@ const toFileInfo = (file: PackageVariantFile): PackageFileInfo => ({
   released: file.released,
   dependencies: file.deps,
   llDependencyRanges: file.llRanges,
+  gameDependencyRanges: file.gameRanges,
+  ...(file.games?.length ? { games: file.games } : {}),
   otherDependencies: file.otherDeps,
+  modpack: file.modpack,
 });
 
 /**
@@ -550,7 +655,7 @@ const buildPackageDetail = (
   };
 };
 
-/** The detail document of a catalogue id (`levimc.org/api/v4/mods/<id>/index.json`). */
+/** The detail document of a catalogue id (`levimc.org/api/v5/mods/<id>/index.json`). */
 const buildCatalogModDetailUrl = (identifier: string): string => {
   const path = String(identifier || "")
     .trim()
@@ -660,9 +765,11 @@ const PKG_INDEX_FETCH_TIMEOUT_MS = 30_000;
 /**
  * How long a loaded catalogue (and a directly fetched detail) is reused before
  * it is fetched again, as the CLI's `catalogMaxAge`: a launcher left open then
- * picks up new mod versions.
+ * picks up new mod versions. The requests use `cache: "no-cache"`, so the
+ * WebView revalidates its HTTP cache with ETag/Last-Modified rather than
+ * downloading unchanged documents again.
  */
-export const PKG_INDEX_CACHE_TTL_MS = 30 * 60 * 1000;
+export const PKG_INDEX_CACHE_TTL_MS = 10 * 60 * 1000;
 
 const isPackageCacheFresh = (fetchedAt: number): boolean =>
   fetchedAt > 0 && Date.now() - fetchedAt < PKG_INDEX_CACHE_TTL_MS;
@@ -717,9 +824,9 @@ const fetchPackageIndexResult = async (options?: {
       try {
         // Only mods whose latest version runs on the launcher's side and
         // platform are listed, and only theirs are fetched.
-        const entries = launcherEntries(
-          parseModCatalog(await fetchPackageJson(PKG_INDEX_URL, controller.signal)),
-        );
+        const all = parseModCatalog(await fetchPackageJson(PKG_INDEX_URL, controller.signal));
+        rememberIndexStats(all);
+        const entries = launcherEntries(all);
         const details = await fetchCatalogModDetails(
           entries.map((entry) => entry.id),
           controller.signal,

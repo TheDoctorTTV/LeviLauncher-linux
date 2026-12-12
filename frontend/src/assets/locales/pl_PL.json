@@ -14,8 +14,6 @@
     "home": "Start",
     "local_install": "Instalacja lokalna",
     "mods": "Mody",
-    "mod_details": "Szczegóły moda",
-    "package_details": "Szczegóły pakietu",
     "updating": "Aktualizacja launchera"
   },
   "theme": {
@@ -23,7 +21,7 @@
   },
   "launcherpage": {
     "launch_button": "Uruchom",
-    "content_manage": "Zarządzanie zawartością",
+    "content_manage": "Zarządzanie zasobami",
     "go_version_settings": "Ustawienia instancji",
     "manage_versions": "Instancje",
     "search_versions": "Szukaj według nazwy instancji lub wersji gry",
@@ -138,7 +136,7 @@
       "launch_dependencies": "Jeśli brakuje GameInput, środowiska Visual C++ Runtime lub Gaming Services, LeviLauncher przeprowadzi Cię przez ich instalację przed uruchomieniem.",
       "mods_card": "Karta Mody pokazuje włączone mody bieżącej instancji i jednym kliknięciem otwiera pełną stronę modów.",
       "content_counts_card": "Karta Zawartość pokazuje liczbę światów, pakietów zasobów i pakietów zachowań, a każdy wiersz otwiera odpowiednią stronę.",
-      "content_download_sources": "Użyj karty pobierania, aby przeglądać zasoby z CurseForge lub LeviMC Mods bez opuszczania launchera.",
+      "content_download_sources": "Użyj karty Centrum zasobów, aby przeglądać LeviMC i CurseForge bez opuszczania launchera.",
       "settings_personalize": "W Ustawieniach dostosujesz motyw, kolor, tło i inne opcje wyglądu do swoich preferencji.",
       "settings_storage_path": "Ścieżki przechowywania możesz zmienić w Ustawieniach. Przed przeniesieniem zawartości upewnij się, że katalog docelowy jest zapisywalny.",
       "download_mirror": "Jeśli pobieranie jest wolne, spróbuj zmienić serwer lustrzany lub powiązane opcje sieciowe w Ustawieniach.",
@@ -152,7 +150,8 @@
     "content": {
       "none": "Brak zainstalowanych modów"
     },
-    "manage": "Zarządzaj modami"
+    "manage": "Zarządzaj modami",
+    "by_author": "autor: {{author}}"
   },
   "download_manager": {
     "install_prompt": {
@@ -310,7 +309,10 @@
       "wine_bridge_failed_toast": "Gra i LeviLamina zostały zainstalowane, ale instalacja LeviWineBridge nie powiodła się.",
       "wine_bridge_failed_title": "Nie zainstalowano LeviWineBridge",
       "wine_bridge_failed_body": "Minecraft i LeviLamina są gotowe do gry. LeviWineBridge możesz zainstalować później z katalogu modów.",
-      "wine_bridge_open_catalog": "Zainstaluj LeviWineBridge"
+      "wine_bridge_open_catalog": "Zainstaluj LeviWineBridge",
+      "pending_mod_hint": "{{name}} {{version}} zostanie zainstalowany po utworzeniu instancji.",
+      "pending_mod_installing": "Instalowanie {{name}}…",
+      "pending_mod_failed_title": "Instancja została utworzona, ale nie udało się zainstalować {{name}}"
     },
     "customappx": {
       "modal": {
@@ -402,6 +404,10 @@
         "preset_custom": "Własny",
         "save_success": "Zapisano serwer proxy GitHub",
         "save_failed": "Nie udało się zapisać serwera proxy GitHub"
+      },
+      "run_hooks": {
+        "title": "Run hook commands",
+        "desc": "Run the commands that packages run when they are installed or uninstalled (lip's run_hooks). New or changed commands are shown for you to confirm first."
       }
     },
     "mirror_source": {
@@ -652,7 +658,8 @@
     "remove": "Usuń",
     "tip": "Wskazówka",
     "feature_unavailable": "Ta funkcja jest chwilowo niedostępna",
-    "unknown": "Nieznane"
+    "unknown": "Nieznane",
+    "import_resources": "Importuj zasoby"
   },
   "useravatar": {
     "xbox_live": "Xbox Live",
@@ -701,8 +708,6 @@
     "sort_time": "Czas",
     "sort_asc": "Rosnąco",
     "sort_desc": "Malejąco",
-    "drop_hint": "Przeciągnij plik .mcworld/.mcpack/.mcaddon, aby zaimportować",
-    "import_button": "Importuj",
     "transfer_resources_button": "Przenieś zawartość",
     "transfer_resources_title": "Przenieś zawartość do innej instancji",
     "transfer_resources_body_overview": "Wszystkie pakiety zasobów, pakiety zachowań, pakiety skórek i światy z bieżącej instancji zostaną skopiowane do instancji docelowej. Wybierz instancję docelową.",
@@ -753,7 +758,8 @@
     "sort_old_new": "Od najstarszych",
     "sort_new_old": "Od najnowszych",
     "previous_screenshot": "Poprzedni zrzut ekranu",
-    "next_screenshot": "Następny zrzut ekranu"
+    "next_screenshot": "Następny zrzut ekranu",
+    "packages": "Wszystkie pakiety"
   },
   "versions": {
     "info": {
@@ -1012,6 +1018,7 @@
     "ERR_PKG_VERSION_REQUIRED": "Wersja pakietu jest wymagana",
     "ERR_PKG_LOCAL_NOT_FOUND": "Nie znaleziono pakietu.",
     "ERR_PKG_LOCAL_NOT_A_PACKAGE": "To nie jest pakiet LeviMC (brak lip.toml).",
+    "ERR_WORLD_EXISTS_SKIPPED": "Świat istnieje; pominięto.",
     "ERR_PKG_INSTALL_FAILED": "Nie udało się zainstalować pakietu",
     "ERR_PKG_UNINSTALL_FAILED": "Nie udało się odinstalować pakietu",
     "ERR_PKG_QUERY_FAILED": "Nie udało się odczytać stanu pakietu",
@@ -1039,6 +1046,7 @@
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_INSTALL_FAILED": "Nie udało się zainstalować części pakietów zarządzanych",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_MISSING": "Część pakietów zarządzanych nie została przywrócona",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_VERSION_MISMATCH": "Wersje części pakietów zarządzanych nie zgadzają się z kopią zapasową",
+    "ERR_INSTANCE_BACKUP_RESTORE_CONFIG_MOD_MISSING": "Niektóre konfiguracje modów nie zostały przywrócone, ponieważ te mody nie są zainstalowane",
     "ERR_AUTH_FAILED": "Logowanie lub autoryzacja konta Microsoft nie powiodła się. Sprawdź połączenie i spróbuj ponownie.",
     "ERR_AUTH_TIMEOUT": "Przekroczono czas logowania. Spróbuj ponownie.",
     "ERR_AUTH_DEVICE_CACHE": "Nie udało się odczytać pamięci podręcznej autoryzacji urządzenia. Sprawdź użytkownika systemu Windows i uprawnienia do plików.",
@@ -1085,7 +1093,31 @@
     "ERR_UWP_INTEGRITY": "Instalator nie przeszedł kontroli integralności. Pobierz go ponownie.",
     "ERR_UWP_NOT_REGISTERED": "Ta instancja nie jest zarejestrowana w systemie Windows. Najpierw wybierz Zarejestruj, a po udanej rejestracji uruchom instancję.",
     "ERR_UWP_PREPARE": "Nie udało się przygotować tej instancji do rejestracji w systemie Windows. Sprawdź uprawnienia folderu instancji, a następnie spróbuj ponownie.",
-    "ERR_PKG_INVALID_GITHUB_PROXY": "Wprowadź prawidłowy adres URL HTTP(S)"
+    "ERR_PKG_INVALID_GITHUB_PROXY": "Wprowadź prawidłowy adres URL HTTP(S)",
+    "ERR_UNSUPPORTED_FILE": "Nieobsługiwany plik lub folder. Zaimportuj .mcworld, .mcpack, .mcaddon, .mcmod, .mcmodpack, .zip, .toml, .dll lub folder.",
+    "ERR_NOT_A_MODPACK": "To nie jest modpack. Plik .mcmodpack musi być archiwum ZIP, którego lip.toml zależy od \"@modpack\" i od gry (github.com/LiteLDev/minecraft).",
+    "ERR_FILE_NOT_FOUND": "Nie znaleziono pliku ani folderu.",
+    "ERR_ARKE_GAME_UNSUPPORTED": "Arke nie ma wersji dla wersji gry tej instancji.",
+    "ERR_ARKE_NEEDS_LL_CHANGE": "Arke wymaga innej wersji LeviLamina niż ta instancja. Najpierw zainstaluj Arke z jego strony na LeviMC, a potem paczkę shaderów.",
+    "ERR_PKG_INDEX_UNAVAILABLE": "Nie można połączyć się z katalogiem modów (levimc.org).",
+    "ERR_MODCFG_PATH": "Nie można otworzyć tego pliku konfiguracji.",
+    "ERR_MODCFG_READ": "Nie można odczytać pliku konfiguracji.",
+    "ERR_MODCFG_PARSE": "Plik konfiguracji nie jest poprawnym JSON ani TOML i nie można go edytować.",
+    "ERR_MODCFG_VALUE": "Tej wartości nie można zapisać w pliku.",
+    "ERR_MODCFG_WRITE": "Nie można zapisać pliku konfiguracji.",
+    "ERR_MODPACK_PACKAGE_STATE": "Nie można odczytać pakietów zainstalowanych w tej instancji.",
+    "ERR_MODPACK_EXPORT": "Nie można zapisać modpacka.",
+    "ERR_MODPACK_INVALID_METADATA": "Nazwa, ID lub wersja modpacka są nieprawidłowe.",
+    "ERR_MODPACK_OUTPUT": "Nie można zapisać modpacka w tym miejscu.",
+    "ERR_MODPACK_READ": "Nie można odczytać modpacka: brak prawidłowego lip.toml.",
+    "ERR_MODPACK_NO_CLIENT_ENTRY": "Ten pakiet nie zawiera nic dla klienta Minecraft.",
+    "ERR_MODPACK_NO_GAME_DEPENDENCY": "Ten modpack nie określa, jakiego Minecrafta ani LeviLamina potrzebuje.",
+    "ERR_MODPACK_LOADER_DB": "Nie można wczytać listy wersji LeviLamina. Sprawdź połączenie i spróbuj ponownie.",
+    "ERR_MODPACK_NO_GAME": "Żadna wydana wersja Minecraft nie spełnia wymagań tego modpacka.",
+    "ERR_MODPACK_NO_GAME_VERSION": "Wersja gry tej instancji jest nieznana lub nie jest wersją w rodzaju 1.21.130, więc nie można jej wyeksportować jako modpack.",
+    "ERR_OPTIONS_NOT_FOUND": "Ten gracz nie ma jeszcze options.txt. Najpierw uruchom grę jako ten gracz.",
+    "ERR_OPTIONS_INVALID": "Klucz nie może zawierać „:”, a wartość znaku nowej linii.",
+    "ERR_OPTIONS_NO_PLAYER": "Ta instancja nie ma jeszcze profili graczy. Najpierw uruchom grę i zaloguj się."
   },
   "filemanager": {
     "sort": {
@@ -1108,9 +1140,6 @@
     }
   },
   "mods": {
-    "import_button": "Importuj .mcmod",
-    "file_filter_mcmod": "Mod LeviLauncher (*.mcmod)",
-    "file_filter_package": "Pakiet LeviMC (*.zip, *.toml)",
     "file_filter_all": "Wszystkie pliki (*.*)",
     "importing_title": "Importowanie…",
     "importing_body": "Poczekaj na przetworzenie wybranych plików.",
@@ -1126,10 +1155,6 @@
     "field_entry": "Punkt wejścia",
     "field_author": "Autor",
     "confirm_delete_body": "Czy na pewno chcesz usunąć ten element typu {{type}}? Tej operacji nie można cofnąć.",
-    "dll_modal_title": "Importuj moda DLL",
-    "dll_name": "Nazwa moda",
-    "dll_type": "Typ",
-    "dll_version": "Wersja",
     "err_invalid_name": "Nieprawidłowa nazwa instancji lub moda",
     "err_access_versions_dir": "Brak dostępu do folderu instancji",
     "err_create_target_dir": "Nie udało się utworzyć katalogu docelowego",
@@ -1152,7 +1177,6 @@
     "toggle_desc_on": "Mod jest włączony i zostanie wczytany przy uruchomieniu gry.",
     "toggle_desc_off": "Mod jest wyłączony i nie zostanie wczytany przy uruchomieniu gry.",
     "only_enabled": "Pokazuj tylko włączone mody",
-    "drop_hint": "Upuść tutaj pliki .mcmod, aby zaimportować mody",
     "err_pkg_install_failed_suggestion": "Instalacja nie powiodła się. Sprawdź, czy instancja i LeviLamina są poprawnie zainstalowane, i spróbuj ponownie.",
     "rc_warning": {
       "title": "Ostrzeżenie o wersji eksperymentalnej",
@@ -1162,6 +1186,27 @@
     },
     "action_update": "Aktualizuj",
     "action_uninstall": "Odinstaluj",
+    "action_configure": "Konfiguruj",
+    "config_rejected": "Zmiana nie została zastosowana",
+    "config_no_null": "TOML nie ma wartości null.",
+    "config_discard": "Odrzuć i zamknij",
+    "config_unsaved": "Niezapisane zmiany w plikach: {{n}}. Zamknięcie je odrzuci.",
+    "config_none": "Ten mod nie ma plików konfiguracyjnych.",
+    "config_schema_used": "Schemat: {{ref}}",
+    "config_schema_unused": "Schemat nie jest używany: {{reason}}",
+    "config_json_note": "Zapisanie pliku JSON usuwa z niego komentarze.",
+    "config_invalid": "Nieprawidłowe",
+    "config_remove": "Usuń {{name}}",
+    "config_number": "Liczba",
+    "config_set_value": "Ustaw wartość",
+    "config_new_key": "Nowy klucz",
+    "config_add": "Dodaj",
+    "config_type_string": "Tekst",
+    "config_type_number": "Liczba",
+    "config_type_boolean": "Logiczna",
+    "config_type_object": "Obiekt",
+    "config_type_array": "Tablica",
+    "config_type_null": "Null",
     "action_promote_install": "Oznacz jako zainstalowany ręcznie",
     "action_promote_install_success": "{{name}} jest teraz oznaczony jako zainstalowany ręcznie i nie zostanie usunięty automatycznie",
     "action_promote_install_failed_no_version": "Nie znaleziono zainstalowanej wersji tego pakietu",
@@ -1192,7 +1237,7 @@
     "decline": "Odrzuć i zakończ"
   },
   "contentdownload": {
-    "title": "Pobieranie zawartości"
+    "title": "Centrum zasobów"
   },
   "curseforge": {
     "title": "CurseForge",
@@ -1210,9 +1255,7 @@
     "select_category": "Wybierz kategorię",
     "sort_by": "Sortuj według",
     "select_sort": "Wybierz sortowanie",
-    "no_results": "Nie znaleziono wyników",
     "by_author": "Autor: {{author}}",
-    "no_description": "Brak dostępnego opisu.",
     "downloads": "Pobrania",
     "updated": "Zaktualizowano",
     "created": "Utworzono",
@@ -1221,8 +1264,6 @@
     "mod_not_found": "Nie znaleziono moda",
     "go_back": "Wróć",
     "by": "Autor",
-    "updated_date": "Zaktualizowano {{date}}",
-    "download_count": "Pobrania: {{count}}",
     "install_action": "Zainstaluj",
     "website": "Strona internetowa",
     "source": "Kod źródłowy",
@@ -1256,9 +1297,16 @@
       "success_desc": "Zawartość została pomyślnie zaimportowana do wybranej instancji.",
       "failed_msg": "Import nie powiódł się",
       "next": "Dalej",
-      "close": "Zamknij"
+      "close": "Zamknij",
+      "installing_title": "Instalowanie pakietu",
+      "installing_body": "Instalowanie pliku przez menedżer pakietów…",
+      "package_success_msg": "Zainstalowano",
+      "package_success_desc": "Zawartość została zainstalowana jako pakiet, więc menedżer pakietów ją śledzi i może ją zaktualizować lub odinstalować.",
+      "also_installs": "Instaluje też drugą część wydaną razem z nim: {{files}}",
+      "arke_check": "Sprawdzanie Arke",
+      "arke_installing_body": "Sprawdzanie Arke, który uruchamia shadery, i instalowanie go w razie potrzeby…",
+      "shader_success_desc": "Paczka shaderów została zainstalowana jako pakiet w folderze shaderpacks Arke; menedżer pakietów ją śledzi. W grze otwórz ustawienia Arke (przycisk w lewym górnym rogu) i wybierz ją."
     },
-    "mod_details_aria_label": "Szczegóły moda",
     "loading_description": "Wczytywanie opisu…",
     "mod_tabs": {
       "description": "Opis",
@@ -1275,13 +1323,15 @@
         "downloads": "Pobrania",
         "actions": "Akcje"
       }
-    }
+    },
+    "shaders_class": "Shadery (Arke)"
   },
   "catalog": {
-    "search_placeholder": "Szukaj modów…",
+    "search_placeholder": "Szukaj zasobów…",
     "sort_by": "Sortuj według",
     "select_sort": "Wybierz sortowanie",
-    "no_description": "Brak dostępnego opisu",
+    "no_description": "Brak dostępnego opisu.",
+    "no_results": "Brak pasujących zasobów.",
     "ll_version_label": "Wersja LeviLamina",
     "ll_version_placeholder": "Wybierz wersję LeviLamina",
     "ll_all_versions": "Wszystkie wersje LeviLamina",
@@ -1323,23 +1373,26 @@
       "current_installed_version_label": "Obecnie zainstalowana wersja",
       "checking_current_installed_version": "Sprawdzanie obecnie zainstalowanej wersji…",
       "prerelease": "Wersja przedpremierowa",
+      "modpack": "Modpack",
       "released_on": "Wydano {{date}}",
-      "no_client_variant": "Ten mod nie ma wariantu dla klienta na {{platform}}, więc LeviLauncher nie może go zainstalować."
+      "no_client_variant": "Ten mod nie ma wariantu dla klienta na {{platform}}, więc LeviLauncher nie może go zainstalować.",
+      "new_instance_hint": "Wersja {{version}} działa na Minecraft {{gameVersion}} z LeviLamina {{llVersion}}. Może ją uruchomić nowa instancja tej gry.",
+      "new_instance_hint_game": "Wersja {{version}} działa na Minecraft {{gameVersion}}. Może ją uruchomić nowa instancja tej gry.",
+      "new_instance_button": "Nowa instancja dla Minecraft {{gameVersion}}"
     },
     "guide": {
       "open_button": "Przewodnik dewelopera",
-      "title": "Przewodnik dewelopera LeviMC Mods",
-      "description": "Jeśli chcesz, aby Twój mod pojawił się na stronie LeviMC Mods w LeviLauncher, opublikuj go z plikiem lip.toml zgodnie z dokumentacją.",
+      "title": "Przewodnik dewelopera LeviMC",
+      "description": "Jeśli chcesz, aby Twój mod pojawił się na LeviMC w LeviLauncher, opublikuj go z plikiem lip.toml zgodnie z dokumentacją.",
       "manifest_hint": "LeviLauncher wyświetla mod, gdy lip.toml jego najnowszej wersji ma wpis z side = \"client\" i platform = \"win-x64\", i instaluje wybrany dla nich wariant: najpierw \"client\", potem domyślny wariant \"\", a następnie pozostałe według nazwy.",
       "variant_hint": "Dodaj wpis dla każdej obsługiwanej strony i platformy, np. wpis [[variants.\"\"]] z side = \"client\" i platform = \"win-x64\" obok wpisu serwera. Z zalecanymi tagami, takimi jak \"library\" lub \"economy\", w [info] tags mod pojawi się w tych filtrach.",
       "docs_button": "Zobacz pełną specyfikację",
       "close_button": "Zamknij"
     },
-    "title": "LeviMC Mods",
+    "title": "LeviMC",
     "sort_options": {
       "relevance": "Trafność",
       "popularity": "Popularność",
-      "stars": "Gwiazdki",
       "updated": "Aktualizacja",
       "newest": "Najnowsze"
     },
@@ -1348,6 +1401,7 @@
       "title_count": "Filtry ({{count}})",
       "clear": "Wyczyść wszystkie filtry",
       "active": "Aktywne filtry",
+      "category": "Kategoria",
       "tags": "Tagi",
       "other_tags": "Inne tagi",
       "license": "Licencja",
@@ -1362,6 +1416,12 @@
       "depends_on": "Wymaga {{name}}",
       "more_by_owner": "Więcej od {{owner}}",
       "more_tags": "{{count}} więcej"
+    },
+    "category": {
+      "mod": "Mody",
+      "modpack": "Modpacki",
+      "addon": "Dodatki",
+      "world": "Światy"
     },
     "tags": {
       "adventure": "Przygoda",
@@ -1392,9 +1452,10 @@
       "none": "Brak licencji"
     },
     "variant_default": "Domyślny",
-    "mod_id": "ID moda",
+    "mod_id": "ID zasobu",
     "by_author_inline": "Autor: {{author}}",
-    "package_details_aria_label": "Szczegóły pakietu",
+    "downloads_count": "Pobrania: {{value}}",
+    "updated_date": "Zaktualizowano {{date}}",
     "task_console": {
       "title_install": "Instalowanie",
       "title_upgrade": "Uaktualnianie",
@@ -1647,15 +1708,196 @@
     "resolving_download": "Ustalanie…"
   },
   "deeplink": {
-    "dialog_notice": "Link levilauncher:// ze strony internetowej lub innej aplikacji prosi o zainstalowanie tego moda. Nic nie zostanie zainstalowane, dopóki nie wybierzesz instancji i nie potwierdzisz.",
+    "dialog_notice": "Link levimc:// ze strony internetowej lub innej aplikacji prosi o zainstalowanie tego moda. Nic nie zostanie zainstalowane, dopóki nie wybierzesz instancji i nie potwierdzisz.",
     "mod_label": "Mod",
     "compatible_only": "Wyświetlane są tylko instancje z wersją gry obsługiwaną przez tego moda.",
     "no_compatible_instance": "Żadna z twoich instancji nie ma wersji gry obsługiwanej przez tego moda, więc wyświetlane są wszystkie.",
-    "not_in_catalog": "Link prosi o {{id}}, którego nie ma w katalogu modów LeviMC lub nie udało się go sprawdzić. Nic nie zostało zainstalowane.",
+    "not_in_catalog": "Link prosi o {{id}}, którego nie ma na LeviMC lub nie udało się go sprawdzić. Nic nie zostało zainstalowane.",
     "load_failed": "Link prosił o {{id}}. Nic nie zostało zainstalowane.",
     "version_unavailable": "Link prosi o wersję {{version}} moda {{name}}, która nie ma kompilacji dla {{platform}}. Nic nie zostało zainstalowane; wybierz inną wersję poniżej.",
     "variant_unavailable": "Link prosi o wariant {{variant}} moda {{name}}, który nie ma kompilacji dla {{platform}}. Nic nie zostało zainstalowane.",
     "no_installable_version": "{{name}} nie ma wersji, którą można zainstalować na {{platform}}. Nic nie zostało zainstalowane.",
-    "no_instances": "Link prosi o zainstalowanie moda, ale nie ma jeszcze żadnej instancji. Utwórz ją, a potem otwórz link ponownie."
+    "no_instances": "Link prosi o zainstalowanie moda, ale nie ma jeszcze żadnej instancji. Utwórz ją, a potem otwórz link ponownie.",
+    "server_needs_lip": "Link prosi o zainstalowanie {{name}} na serwerze. Serwery instaluje lip, którego nie znaleziono: pobierz go z {{url}} i otwórz link ponownie. Nic nie zostało zainstalowane."
+  },
+  "import": {
+    "file_filter": "Pliki do importu",
+    "choose_files": "Wybierz pliki…",
+    "choose_folders": "Wybierz foldery…",
+    "more_options": "Więcej opcji importu",
+    "drop_hint": "Upuść światy, paczki, dodatki, mody (.mcworld .mcpack .mcaddon .mcmod .mcmodpack .zip .toml .dll) lub foldery, aby je zaimportować",
+    "overwrite_body": "Coś o tej samej nazwie lub UUID jest już zainstalowane. Nadpisać?",
+    "dll": {
+      "title": "Uzupełnij manifest moda DLL",
+      "description": "Plik .dll potrzebuje manifest.json, aby załadować się jako mod. Uzupełnij pola; podgląd pokazuje plik, który zostanie zapisany.",
+      "name": "Nazwa",
+      "version": "Wersja",
+      "type": "Typ",
+      "author": "Autor",
+      "author_placeholder": "Opcjonalnie",
+      "entry": "Punkt wejścia (plik .dll)",
+      "preview": "Podgląd manifest.json",
+      "name_required": "Wpisz nazwę",
+      "name_invalid": "Nazwa nie może zawierać / \\ : < > \" | ? * ani być . lub ..",
+      "version_invalid": "Użyj wersji w formacie 1.0.0",
+      "type_preload_native": "Ładowany przez launcher przed uruchomieniem gry",
+      "type_native": "Ładowany przez LeviLamina"
+    }
+  },
+  "packagespage": {
+    "kind": {
+      "mods": "Mody",
+      "resource": "Paczki zasobów",
+      "behavior": "Paczki zachowań",
+      "skin": "Paczki skórek",
+      "world": "Światy"
+    },
+    "count": {
+      "mods": "Mody: {{count}}",
+      "resource": "Paczki zasobów: {{count}}",
+      "behavior": "Paczki zachowań: {{count}}",
+      "skin": "Paczki skórek: {{count}}",
+      "world": "Światy: {{count}}"
+    },
+    "dependency": "Zależność",
+    "file_label": "Plik {{id}}",
+    "uninstall_title": "Odinstaluj pakiet",
+    "uninstall_package": "Odinstaluj pakiet",
+    "uninstall_body": "Odinstalować pakiet {{name}}? Zainstalowane przez niego mody i paczki zostaną usunięte.",
+    "uninstall_world_note": "Zainstalowane przez niego światy zostaną zachowane; usuń je z listy światów, jeśli ich nie potrzebujesz.",
+    "uninstall_success": "Odinstalowano {{name}}",
+    "expand": "Rozwiń",
+    "collapse": "Zwiń",
+    "empty": "Ta instancja nie ma zawartości zainstalowanej przez menedżer pakietów."
+  },
+  "resource": {
+    "details_title": "Szczegóły zasobu",
+    "details_aria_label": "Szczegóły zasobu",
+    "readme": "README",
+    "size": "Rozmiar",
+    "modified": "Zmodyfikowano",
+    "installed_in": "Zainstalowano w {{instance}}",
+    "manage_packages": "Zarządzaj pakietami",
+    "members": "Zainstalowana zawartość",
+    "local_info": "Informacje lokalne",
+    "own_name": "Własna nazwa",
+    "min_engine_version": "Minimalna wersja silnika",
+    "entry": "Punkt wejścia",
+    "mod_type": "Typ",
+    "path": "Lokalizacja",
+    "not_found": "Ten zasób nie jest już zainstalowany",
+    "package_items": "Elementy w pakiecie: {{count}}",
+    "source": {
+      "catalog": "LeviMC",
+      "curseforge": "CurseForge",
+      "lip-local": "Pakiet lokalny",
+      "unmanaged": "Zaimportowano ręcznie"
+    },
+    "kind": {
+      "mod": "Mod",
+      "behavior": "Paczka zachowań",
+      "resource": "Paczka zasobów",
+      "skin": "Paczka skórek",
+      "world": "Świat",
+      "mixed": "Dodatek"
+    },
+    "delete_managed": "Zainstalowano przez pakiet {{name}}: zamiast tego odinstaluj pakiet",
+    "delete_dependency": "{{name}} jest zależnością innego pakietu: zamiast tego odinstaluj tamten pakiet"
+  },
+  "modpack": {
+    "export": {
+      "section_title": "Udostępnij jako modpack",
+      "section_body": "Wyeksportuj tę instancję jako modpack, który znajomi zaimportują jednym krokiem. Pliki gry nigdy nie są dołączane; zewnętrzne mody są wskazywane dokładną wersją.",
+      "button": "Eksportuj modpack",
+      "title": "Eksportuj modpack",
+      "description": "Wybierz, co udostępnić. Pakiety zainstalowane z zewnątrz są wskazywane dokładną wersją i pobierane podczas importu; do pliku trafia tylko to, czego nie ma nigdzie indziej.",
+      "confirm": "Eksportuj…",
+      "save_title": "Zapisz modpack",
+      "file_filter": "Modpack (.mcmodpack)",
+      "done": "Modpack zapisano w {{path}}",
+      "failed": "Eksport nie powiódł się ({{code}})",
+      "name": "Nazwa",
+      "version": "Wersja",
+      "id": "ID pakietu",
+      "description_label": "Opis",
+      "id_invalid": "Użyj ścieżki modułu, np. modpack.local/my-pack",
+      "version_invalid": "Użyj wersji, np. 1.0.0",
+      "name_required": "Podaj nazwę",
+      "kind_modpack": "Modpack dla Minecraft {{game}} z LeviLamina {{leviLamina}}: import tworzy z nimi nową instancję.",
+      "kind_modpack_no_loader": "Modpack dla Minecraft {{game}} bez LeviLamina: import tworzy nową instancję tej wersji gry.",
+      "game_differs": "Ta instancja używa Minecraft {{game}}, ale LeviLamina tej wersji podczas importu instaluje Minecraft {{setup}}.",
+      "player": "Światy gracza",
+      "contents": "Zawartość",
+      "size": "Spakowano: {{size}}",
+      "empty": "Na razie nie ma czego udostępnić.",
+      "required": "Wymagane",
+      "progress": "Pakowanie {{done}} z {{total}}",
+      "group": {
+        "dependency": "Zależności",
+        "config": "Konfiguracja modów",
+        "mod": "Mody",
+        "localPackage": "Pakiety lokalne",
+        "world": "Światy",
+        "addon": "Dodatki",
+        "behaviorPack": "Paczki zachowań",
+        "resourcePack": "Paczki zasobów",
+        "skinPack": "Paczki skórek"
+      },
+      "group_hint": {
+        "dependency": "Pobierane podczas importu w dokładnie tej wersji, która jest tu zainstalowana.",
+        "config": "Twoje ustawienia, nakładane na domyślne ustawienia modów.",
+        "mod": "Dołączane do pliku jako .mcmod.",
+        "localPackage": "Dołączane do pliku, bo zainstalowano je z plików lokalnych.",
+        "world": "Dołączane do pliku jako .mcworld.",
+        "addon": "Dołączane do pliku jako .mcaddon.",
+        "behaviorPack": "Dołączane do pliku jako .mcpack.",
+        "resourcePack": "Dołączane do pliku jako .mcpack.",
+        "skinPack": "Dołączane do pliku jako .mcpack."
+      }
+    },
+    "import": {
+      "title": "Importuj modpack",
+      "description": "Ten modpack tworzy nową instancję z grą, dla której powstał, oraz z LeviLamina, jeśli go potrzebuje, a następnie instaluje mody, konfigurację i zawartość.",
+      "install_here": "Zainstaluj w bieżącej instancji",
+      "create": "Utwórz instancję",
+      "download_and_create": "Pobierz grę i utwórz",
+      "target": "Minecraft {{game}} z LeviLamina {{leviLamina}}",
+      "target_game": "Minecraft {{game}}",
+      "target_no_loader": "Minecraft {{game}}, bez LeviLamina",
+      "installer_ready": "Instalator gry jest już pobrany i zostanie użyty ponownie.",
+      "installer_download": "Najpierw zostanie pobrany instalator gry; po zakończeniu pojawi się pytanie o utworzenie instancji.",
+      "installer_missing": "Brak instalatora do pobrania dla tej wersji gry.",
+      "download_started": "Pobieranie Minecraft {{version}}. Po zakończeniu pojawi się pytanie o utworzenie instancji.",
+      "failed": "Nie można zaimportować tego modpacka ({{code}})"
+    }
+  },
+  "packages": {
+    "hooks_confirm": {
+      "title": "Run the commands of these packages?",
+      "body": "These packages run commands on this computer when they are installed or uninstalled. Run them only if you trust the packages.",
+      "run": "Run commands",
+      "skip": "Skip commands",
+      "uninstall": "uninstall",
+      "hint": "Skipping installs the packages without their commands. You are asked again for commands that change. Settings → Packages turns hook commands off."
+    }
+  },
+  "playerOptions": {
+    "section_title": "Opcje gry",
+    "section_body": "Edytuj options.txt gracza: grafikę, sterowanie i inne ustawienia, które gra zapisuje dla każdego gracza.",
+    "open": "Edytuj opcje",
+    "title": "Opcje gry (options.txt)",
+    "description": "Wartości są zapisywane przy zapisie; najpierw zamknij grę, inaczej nadpisze je przy wyjściu.",
+    "player": "Gracz",
+    "search": "Szukaj kluczy lub wartości",
+    "empty": "Brak opcji. Pojawią się po uruchomieniu gry jako ten gracz.",
+    "key": "Klucz",
+    "value": "Wartość",
+    "add": "Dodaj opcję",
+    "remove": "Usuń",
+    "save": "Zapisz",
+    "save_count": "Zapisz zmiany ({{count}})",
+    "saved": "Zapisano opcje: {{count}}",
+    "failed": "Nie można zaktualizować opcji ({{code}})",
+    "backup_hint": "Plik sprzed każdego zapisu zostaje obok jako options.txt.backup."
   }
 }

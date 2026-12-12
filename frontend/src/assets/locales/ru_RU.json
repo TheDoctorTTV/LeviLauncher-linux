@@ -14,8 +14,6 @@
     "home": "Главная",
     "local_install": "Локальная установка",
     "mods": "Моды",
-    "mod_details": "Информация о моде",
-    "package_details": "Информация о пакете",
     "updating": "Обновление лаунчера"
   },
   "theme": {
@@ -23,7 +21,7 @@
   },
   "launcherpage": {
     "launch_button": "Запуск",
-    "content_manage": "Управление контентом",
+    "content_manage": "Управление ресурсами",
     "go_version_settings": "Настройки инстанса",
     "manage_versions": "Инстансы",
     "search_versions": "Поиск по названию инстанса или версии игры",
@@ -138,7 +136,7 @@
       "launch_dependencies": "Если отсутствуют GameInput, среда выполнения Visual C++ или Gaming Services, LeviLauncher поможет установить их перед запуском.",
       "mods_card": "Карточка Mods показывает включённые моды текущего экземпляра и в один клик открывает полную страницу Mods.",
       "content_counts_card": "Карточка управления контентом показывает количество миров, resource packs и behavior packs, а каждая строка открывает нужную страницу.",
-      "content_download_sources": "Карточка загрузок даёт прямой доступ к CurseForge и LeviMC Mods, чтобы искать контент прямо в лаунчере.",
+      "content_download_sources": "Карточка «Центр ресурсов» даёт прямой доступ к LeviMC и CurseForge, чтобы искать контент прямо в лаунчере.",
       "settings_personalize": "В настройках можно изменить тему, цвета, фон и другие параметры внешнего вида под свой стиль работы.",
       "settings_storage_path": "Пути хранения можно изменить в настройках; перед переносом или сохранением убедитесь, что целевая папка доступна для записи.",
       "download_mirror": "Если загрузка идёт медленно, попробуйте сменить зеркало или проверить сетевые параметры в настройках.",
@@ -152,7 +150,8 @@
     "content": {
       "none": "Моды не установлены"
     },
-    "manage": "Управление модами"
+    "manage": "Управление модами",
+    "by_author": "автор: {{author}}"
   },
   "download_manager": {
     "install_prompt": {
@@ -310,7 +309,10 @@
       "wine_bridge_failed_toast": "Игра и LeviLamina установлены, но установить LeviWineBridge не удалось.",
       "wine_bridge_failed_title": "LeviWineBridge не установлен",
       "wine_bridge_failed_body": "Minecraft и LeviLamina готовы к запуску. Вы можете установить LeviWineBridge позже в каталоге модов.",
-      "wine_bridge_open_catalog": "Установить LeviWineBridge"
+      "wine_bridge_open_catalog": "Установить LeviWineBridge",
+      "pending_mod_hint": "{{name}} {{version}} будет установлен после создания экземпляра.",
+      "pending_mod_installing": "Установка {{name}}…",
+      "pending_mod_failed_title": "Экземпляр создан, но установить {{name}} не удалось"
     },
     "customappx": {
       "modal": {
@@ -402,6 +404,10 @@
         "preset_custom": "Свой",
         "save_success": "Прокси GitHub сохранён",
         "save_failed": "Не удалось сохранить прокси GitHub"
+      },
+      "run_hooks": {
+        "title": "Run hook commands",
+        "desc": "Run the commands that packages run when they are installed or uninstalled (lip's run_hooks). New or changed commands are shown for you to confirm first."
       }
     },
     "mirror_source": {
@@ -652,7 +658,8 @@
     "remove": "Удалить",
     "tip": "Подсказка",
     "feature_unavailable": "Эта функция временно недоступна",
-    "unknown": "Неизвестно"
+    "unknown": "Неизвестно",
+    "import_resources": "Импорт ресурсов"
   },
   "useravatar": {
     "xbox_live": "Xbox Live",
@@ -701,8 +708,6 @@
     "sort_time": "Время",
     "sort_asc": "По возрастанию",
     "sort_desc": "По убыванию",
-    "drop_hint": "Перетащите .mcworld/.mcpack/.mcaddon для импорта",
-    "import_button": "Импорт",
     "transfer_resources_button": "Перенести контент",
     "transfer_resources_title": "Перенос контента в другой инстанс",
     "transfer_resources_body_overview": "Все ресурспаки, бихевиор-паки, паки скинов и миры текущего инстанса будут скопированы в выбранный инстанс. Выберите инстанс назначения.",
@@ -753,7 +758,8 @@
     "sort_old_new": "Сначала старые",
     "sort_new_old": "Сначала новые",
     "previous_screenshot": "Предыдущий скриншот",
-    "next_screenshot": "Следующий скриншот"
+    "next_screenshot": "Следующий скриншот",
+    "packages": "Все пакеты"
   },
   "versions": {
     "info": {
@@ -1012,6 +1018,7 @@
     "ERR_PKG_VERSION_REQUIRED": "Нужно указать версию пакета",
     "ERR_PKG_LOCAL_NOT_FOUND": "Пакет не найден.",
     "ERR_PKG_LOCAL_NOT_A_PACKAGE": "Это не пакет LeviMC (нет lip.toml).",
+    "ERR_WORLD_EXISTS_SKIPPED": "Мир уже есть; пропущен.",
     "ERR_PKG_INSTALL_FAILED": "Не удалось установить пакет",
     "ERR_PKG_UNINSTALL_FAILED": "Не удалось удалить пакет",
     "ERR_PKG_QUERY_FAILED": "Не удалось получить состояние пакета",
@@ -1039,6 +1046,7 @@
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_INSTALL_FAILED": "Не удалось установить некоторые пакеты, управляемые",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_MISSING": "Некоторые пакеты, управляемые, не были восстановлены",
     "ERR_INSTANCE_BACKUP_RESTORE_PKG_VERSION_MISMATCH": "Версии некоторых пакетов, управляемых, не совпадают с резервной копией",
+    "ERR_INSTANCE_BACKUP_RESTORE_CONFIG_MOD_MISSING": "Некоторые настройки модов не восстановлены: сами моды не установлены",
     "ERR_AUTH_FAILED": "Не удалось авторизовать загрузки для текущей учётной записи. Проверьте соединение, обновите учётную запись через аватар лаунчера и повторите попытку.",
     "ERR_AUTH_TIMEOUT": "Время входа истекло. Повторите попытку.",
     "ERR_AUTH_DEVICE_CACHE": "Не удалось прочитать кэш авторизации устройства. Проверьте текущего пользователя Windows и права доступа к файлам.",
@@ -1085,7 +1093,31 @@
     "ERR_UWP_INTEGRITY": "Установщик не прошёл проверку целостности. Скачайте его заново.",
     "ERR_UWP_NOT_REGISTERED": "Этот инстанс не зарегистрирован в Windows. Сначала выберите «Зарегистрировать», затем запустите его после успешной регистрации.",
     "ERR_UWP_PREPARE": "Не удалось подготовить этот инстанс к регистрации в Windows. Проверьте права доступа к папке инстанса и повторите попытку.",
-    "ERR_PKG_INVALID_GITHUB_PROXY": "Введите допустимый URL HTTP(S)"
+    "ERR_PKG_INVALID_GITHUB_PROXY": "Введите допустимый URL HTTP(S)",
+    "ERR_UNSUPPORTED_FILE": "Неподдерживаемый файл или папка. Импортируйте .mcworld, .mcpack, .mcaddon, .mcmod, .mcmodpack, .zip, .toml, .dll или папку.",
+    "ERR_NOT_A_MODPACK": "Это не модпак. Файл .mcmodpack должен быть ZIP-архивом, чей lip.toml зависит от \"@modpack\" и от игры (github.com/LiteLDev/minecraft).",
+    "ERR_FILE_NOT_FOUND": "Файл или папка не найдены.",
+    "ERR_ARKE_GAME_UNSUPPORTED": "Нет версии Arke для версии игры этого экземпляра.",
+    "ERR_ARKE_NEEDS_LL_CHANGE": "Arke нужна другая версия LeviLamina, чем у этого экземпляра. Сначала установите Arke с его страницы на LeviMC, затем шейдерпак.",
+    "ERR_PKG_INDEX_UNAVAILABLE": "Не удаётся подключиться к каталогу модов (levimc.org).",
+    "ERR_MODCFG_PATH": "Не удаётся открыть этот файл конфигурации.",
+    "ERR_MODCFG_READ": "Не удаётся прочитать файл конфигурации.",
+    "ERR_MODCFG_PARSE": "Файл конфигурации не является допустимым JSON или TOML, его нельзя редактировать.",
+    "ERR_MODCFG_VALUE": "Это значение нельзя записать в файл.",
+    "ERR_MODCFG_WRITE": "Не удаётся записать файл конфигурации.",
+    "ERR_MODPACK_PACKAGE_STATE": "Не удаётся прочитать пакеты, установленные в этой инстанции.",
+    "ERR_MODPACK_EXPORT": "Не удаётся записать модпак.",
+    "ERR_MODPACK_INVALID_METADATA": "Название, ID или версия модпака недействительны.",
+    "ERR_MODPACK_OUTPUT": "Не удаётся сохранить модпак в это место.",
+    "ERR_MODPACK_READ": "Не удаётся прочитать модпак: в нём нет корректного lip.toml.",
+    "ERR_MODPACK_NO_CLIENT_ENTRY": "В этом пакете нет ничего для клиента Minecraft.",
+    "ERR_MODPACK_NO_GAME_DEPENDENCY": "Этот модпак не указывает, какой Minecraft или LeviLamina ему нужен.",
+    "ERR_MODPACK_LOADER_DB": "Не удаётся загрузить список версий LeviLamina. Проверьте подключение и повторите попытку.",
+    "ERR_MODPACK_NO_GAME": "Ни одна выпущенная версия Minecraft не удовлетворяет требованиям этого модпака.",
+    "ERR_MODPACK_NO_GAME_VERSION": "Версия игры этой инстанции неизвестна или не является версией вида 1.21.130, поэтому её нельзя экспортировать как модпак.",
+    "ERR_OPTIONS_NOT_FOUND": "У этого игрока ещё нет options.txt. Сначала запустите игру этим игроком.",
+    "ERR_OPTIONS_INVALID": "Ключ не может содержать «:», а значение — перевод строки.",
+    "ERR_OPTIONS_NO_PLAYER": "У этого экземпляра ещё нет профилей игроков. Запустите игру и войдите."
   },
   "filemanager": {
     "sort": {
@@ -1108,9 +1140,6 @@
     }
   },
   "mods": {
-    "import_button": "Импорт .mcmod",
-    "file_filter_mcmod": "Мод LeviLauncher (*.mcmod)",
-    "file_filter_package": "Пакет LeviMC (*.zip, *.toml)",
     "file_filter_all": "Все файлы (*.*)",
     "importing_title": "Импорт…",
     "importing_body": "Пожалуйста, подождите, идёт обработка выбранных файлов.",
@@ -1126,10 +1155,6 @@
     "field_entry": "Точка входа",
     "field_author": "Автор",
     "confirm_delete_body": "Вы действительно хотите удалить этот {{type}}? Действие нельзя отменить.",
-    "dll_modal_title": "Импорт DLL-мода",
-    "dll_name": "Название мода",
-    "dll_type": "Тип",
-    "dll_version": "Версия",
     "err_invalid_name": "Недопустимое имя инстанса или мода",
     "err_access_versions_dir": "Нет доступа к папке инстансов",
     "err_create_target_dir": "Не удалось создать целевую папку",
@@ -1152,7 +1177,6 @@
     "toggle_desc_on": "Мод включён и будет загружаться при запуске игры.",
     "toggle_desc_off": "Мод выключен и не будет загружаться при запуске игры.",
     "only_enabled": "Показывать только включённые моды",
-    "drop_hint": "Перетащите сюда файлы .mcmod, чтобы импортировать моды",
     "err_pkg_install_failed_suggestion": "Установка не удалась. Проверьте, что инстанс и LeviLamina установлены правильно, и повторите попытку.",
     "rc_warning": {
       "title": "Предупреждение об экспериментальной версии",
@@ -1162,6 +1186,27 @@
     },
     "action_update": "Обновить",
     "action_uninstall": "Удалить",
+    "action_configure": "Настроить",
+    "config_rejected": "Изменение не применено",
+    "config_no_null": "В TOML нет значения null.",
+    "config_discard": "Отбросить и закрыть",
+    "config_unsaved": "Файлов с несохранёнными изменениями: {{n}}. При закрытии они будут потеряны.",
+    "config_none": "У этого мода нет файлов конфигурации.",
+    "config_schema_used": "Схема: {{ref}}",
+    "config_schema_unused": "Схема не используется: {{reason}}",
+    "config_json_note": "При сохранении JSON-файла его комментарии удаляются.",
+    "config_invalid": "Недопустимо",
+    "config_remove": "Удалить {{name}}",
+    "config_number": "Число",
+    "config_set_value": "Задать значение",
+    "config_new_key": "Новый ключ",
+    "config_add": "Добавить",
+    "config_type_string": "Текст",
+    "config_type_number": "Число",
+    "config_type_boolean": "Логическое",
+    "config_type_object": "Объект",
+    "config_type_array": "Массив",
+    "config_type_null": "Null",
     "action_promote_install": "Отметить как установленный вручную",
     "action_promote_install_success": "{{name}} отмечен как установленный вручную и больше не будет удалён автоматически",
     "action_promote_install_failed_no_version": "Установленная версия этого пакета не найдена",
@@ -1192,7 +1237,7 @@
     "decline": "Отказываюсь и выхожу"
   },
   "contentdownload": {
-    "title": "Загрузка контента"
+    "title": "Центр ресурсов"
   },
   "curseforge": {
     "title": "CurseForge",
@@ -1210,9 +1255,7 @@
     "select_category": "Выбрать категорию",
     "sort_by": "Сортировка",
     "select_sort": "Выбрать сортировку",
-    "no_results": "Результаты не найдены",
     "by_author": "Автор: {{author}}",
-    "no_description": "Описание отсутствует.",
     "downloads": "Загрузки",
     "updated": "Обновлено",
     "created": "Создано",
@@ -1221,8 +1264,6 @@
     "mod_not_found": "Мод не найден",
     "go_back": "Назад",
     "by": "Автор",
-    "updated_date": "Обновлено {{date}}",
-    "download_count": "{{count}} загрузок",
     "install_action": "Установить",
     "website": "Веб-сайт",
     "source": "Исходный код",
@@ -1256,9 +1297,16 @@
       "success_desc": "Контент был успешно импортирован в выбранный инстанс.",
       "failed_msg": "Ошибка импорта",
       "next": "Далее",
-      "close": "Закрыть"
+      "close": "Закрыть",
+      "installing_title": "Установка пакета",
+      "installing_body": "Установка файла через менеджер пакетов…",
+      "package_success_msg": "Установлено",
+      "package_success_desc": "Содержимое установлено как пакет: менеджер пакетов отслеживает его и может обновить или удалить.",
+      "also_installs": "Также устанавливает вторую часть, выпущенную вместе с ним: {{files}}",
+      "arke_check": "Проверка Arke",
+      "arke_installing_body": "Проверка Arke, который запускает шейдеры, и установка при необходимости…",
+      "shader_success_desc": "Шейдерпак установлен как пакет в папку shaderpacks Arke; менеджер пакетов его отслеживает. В игре откройте настройки Arke (кнопка в левом верхнем углу) и выберите его."
     },
-    "mod_details_aria_label": "Информация о моде",
     "loading_description": "Загрузка описания…",
     "mod_tabs": {
       "description": "Описание",
@@ -1275,13 +1323,15 @@
         "downloads": "Скачивания",
         "actions": "Действия"
       }
-    }
+    },
+    "shaders_class": "Шейдеры (Arke)"
   },
   "catalog": {
-    "search_placeholder": "Поиск модов…",
+    "search_placeholder": "Поиск ресурсов…",
     "sort_by": "Сортировать по",
     "select_sort": "Выберите сортировку",
-    "no_description": "Нет описания",
+    "no_description": "Описание отсутствует.",
+    "no_results": "Подходящих ресурсов нет.",
     "ll_version_label": "Версия LeviLamina",
     "ll_version_placeholder": "Выберите версию LeviLamina",
     "ll_all_versions": "Все версии LeviLamina",
@@ -1323,23 +1373,26 @@
       "current_installed_version_label": "Установленная версия",
       "checking_current_installed_version": "Проверка установленной версии…",
       "prerelease": "Предварительная версия",
+      "modpack": "Сборка",
       "released_on": "Выпущено {{date}}",
-      "no_client_variant": "У этого мода нет варианта для клиента на {{platform}}, поэтому LeviLauncher не может его установить."
+      "no_client_variant": "У этого мода нет варианта для клиента на {{platform}}, поэтому LeviLauncher не может его установить.",
+      "new_instance_hint": "Версия {{version}} работает на Minecraft {{gameVersion}} с LeviLamina {{llVersion}}. Её можно запустить в новом экземпляре этой версии игры.",
+      "new_instance_hint_game": "Версия {{version}} работает на Minecraft {{gameVersion}}. Её можно запустить в новом экземпляре этой версии игры.",
+      "new_instance_button": "Новый экземпляр Minecraft {{gameVersion}}"
     },
     "guide": {
       "open_button": "Руководство для разработчиков",
-      "title": "Руководство для разработчиков LeviMC Mods",
-      "description": "Чтобы ваш мод появился на странице LeviMC Mods в LeviLauncher, опубликуйте его с файлом lip.toml, как описано в документации.",
+      "title": "Руководство для разработчиков LeviMC",
+      "description": "Чтобы ваш мод появился на LeviMC в LeviLauncher, опубликуйте его с файлом lip.toml, как описано в документации.",
       "manifest_hint": "LeviLauncher показывает мод, если в lip.toml его последней версии есть запись с side = \"client\" и platform = \"win-x64\", и устанавливает выбранный для них вариант: сначала \"client\", затем вариант по умолчанию \"\", затем остальные по имени.",
       "variant_hint": "Добавьте по записи на каждую поддерживаемую сторону и платформу, например запись [[variants.\"\"]] с side = \"client\" и platform = \"win-x64\" рядом с записью для сервера. С рекомендуемыми тегами вроде \"library\" или \"economy\" в [info] tags мод появится в этих фильтрах.",
       "docs_button": "Открыть спецификацию",
       "close_button": "Закрыть"
     },
-    "title": "LeviMC Mods",
+    "title": "LeviMC",
     "sort_options": {
       "relevance": "Релевантность",
       "popularity": "Популярность",
-      "stars": "Звёзды",
       "updated": "Обновлено",
       "newest": "Новые"
     },
@@ -1348,6 +1401,7 @@
       "title_count": "Фильтры ({{count}})",
       "clear": "Сбросить все фильтры",
       "active": "Активные фильтры",
+      "category": "Категория",
       "tags": "Теги",
       "other_tags": "Другие теги",
       "license": "Лицензия",
@@ -1362,6 +1416,12 @@
       "depends_on": "Зависит от {{name}}",
       "more_by_owner": "Ещё от {{owner}}",
       "more_tags": "ещё {{count}}"
+    },
+    "category": {
+      "mod": "Моды",
+      "modpack": "Сборки",
+      "addon": "Аддоны",
+      "world": "Миры"
     },
     "tags": {
       "adventure": "Приключения",
@@ -1392,9 +1452,10 @@
       "none": "Без лицензии"
     },
     "variant_default": "По умолчанию",
-    "mod_id": "ID мода",
+    "mod_id": "ID ресурса",
     "by_author_inline": "Автор: {{author}}",
-    "package_details_aria_label": "Информация о пакете",
+    "downloads_count": "Загрузок: {{value}}",
+    "updated_date": "Обновлено {{date}}",
     "task_console": {
       "title_install": "Установка",
       "title_upgrade": "Обновление",
@@ -1647,15 +1708,196 @@
     "resolving_download": "Получение ссылки…"
   },
   "deeplink": {
-    "dialog_notice": "Ссылка levilauncher:// с сайта или из другого приложения запрашивает установку этого мода. Ничего не будет установлено, пока вы не выберете экземпляр и не подтвердите.",
+    "dialog_notice": "Ссылка levimc:// с сайта или из другого приложения запрашивает установку этого мода. Ничего не будет установлено, пока вы не выберете экземпляр и не подтвердите.",
     "mod_label": "Мод",
     "compatible_only": "Показаны только экземпляры с версией игры, которую поддерживает этот мод.",
     "no_compatible_instance": "Ни один из ваших экземпляров не использует версию игры, которую поддерживает этот мод, поэтому показаны все.",
-    "not_in_catalog": "Ссылка запрашивает {{id}}, которого нет в каталоге модов LeviMC или который не удалось найти. Ничего не установлено.",
+    "not_in_catalog": "Ссылка запрашивает {{id}}, которого нет на LeviMC или который не удалось найти. Ничего не установлено.",
     "load_failed": "Ссылка запрашивала {{id}}. Ничего не установлено.",
     "version_unavailable": "Ссылка запрашивает версию {{version}} мода {{name}}, для которой нет сборки для {{platform}}. Ничего не установлено; выберите другую версию ниже.",
     "variant_unavailable": "Ссылка запрашивает вариант {{variant}} мода {{name}}, для которого нет сборки для {{platform}}. Ничего не установлено.",
     "no_installable_version": "У {{name}} нет версий, которые можно установить на {{platform}}. Ничего не установлено.",
-    "no_instances": "Ссылка запрашивает установку мода, но экземпляров пока нет. Создайте экземпляр и откройте ссылку снова."
+    "no_instances": "Ссылка запрашивает установку мода, но экземпляров пока нет. Создайте экземпляр и откройте ссылку снова.",
+    "server_needs_lip": "Ссылка запрашивает установку {{name}} на сервер. Серверы устанавливаются через lip, который не установлен: скачайте его с {{url}} и откройте ссылку снова. Ничего не установлено."
+  },
+  "import": {
+    "file_filter": "Импортируемые файлы",
+    "choose_files": "Выбрать файлы…",
+    "choose_folders": "Выбрать папки…",
+    "more_options": "Другие способы импорта",
+    "drop_hint": "Перетащите миры, наборы, аддоны, моды (.mcworld .mcpack .mcaddon .mcmod .mcmodpack .zip .toml .dll) или папки для импорта",
+    "overwrite_body": "Элемент с тем же именем или UUID уже установлен. Перезаписать?",
+    "dll": {
+      "title": "Заполните манифест DLL-мода",
+      "description": "Чтобы .dll загрузился как мод, нужен manifest.json. Заполните поля; в предпросмотре показан файл, который будет записан.",
+      "name": "Название",
+      "version": "Версия",
+      "type": "Тип",
+      "author": "Автор",
+      "author_placeholder": "Необязательно",
+      "entry": "Точка входа (файл .dll)",
+      "preview": "Предпросмотр manifest.json",
+      "name_required": "Введите название",
+      "name_invalid": "Название не может содержать / \\ : < > \" | ? * и быть . или ..",
+      "version_invalid": "Укажите версию в формате 1.0.0",
+      "type_preload_native": "Загружается лаунчером до запуска игры",
+      "type_native": "Загружается LeviLamina"
+    }
+  },
+  "packagespage": {
+    "kind": {
+      "mods": "Моды",
+      "resource": "Наборы ресурсов",
+      "behavior": "Наборы поведения",
+      "skin": "Наборы скинов",
+      "world": "Миры"
+    },
+    "count": {
+      "mods": "Моды: {{count}}",
+      "resource": "Наборы ресурсов: {{count}}",
+      "behavior": "Наборы поведения: {{count}}",
+      "skin": "Наборы скинов: {{count}}",
+      "world": "Миры: {{count}}"
+    },
+    "dependency": "Зависимость",
+    "file_label": "Файл {{id}}",
+    "uninstall_title": "Удалить пакет",
+    "uninstall_package": "Удалить пакет",
+    "uninstall_body": "Удалить пакет {{name}}? Установленные им моды и наборы будут удалены вместе с ним.",
+    "uninstall_world_note": "Установленные им миры сохранятся; удалите их из списка миров, если они больше не нужны.",
+    "uninstall_success": "{{name}} удалён",
+    "expand": "Развернуть",
+    "collapse": "Свернуть",
+    "empty": "В этом экземпляре нет содержимого, установленного менеджером пакетов."
+  },
+  "resource": {
+    "details_title": "Сведения о ресурсе",
+    "details_aria_label": "Сведения о ресурсе",
+    "readme": "README",
+    "size": "Размер",
+    "modified": "Изменено",
+    "installed_in": "Установлено в {{instance}}",
+    "manage_packages": "Управление пакетами",
+    "members": "Установленное содержимое",
+    "local_info": "Локальные сведения",
+    "own_name": "Собственное имя",
+    "min_engine_version": "Минимальная версия движка",
+    "entry": "Точка входа",
+    "mod_type": "Тип",
+    "path": "Расположение",
+    "not_found": "Этот ресурс больше не установлен",
+    "package_items": "Элементов в пакете: {{count}}",
+    "source": {
+      "catalog": "LeviMC",
+      "curseforge": "CurseForge",
+      "lip-local": "Локальный пакет",
+      "unmanaged": "Импортировано вручную"
+    },
+    "kind": {
+      "mod": "Мод",
+      "behavior": "Пакет поведения",
+      "resource": "Пакет ресурсов",
+      "skin": "Пакет скинов",
+      "world": "Мир",
+      "mixed": "Дополнение"
+    },
+    "delete_managed": "Установлено пакетом {{name}}: удалите вместо этого пакет",
+    "delete_dependency": "{{name}} является зависимостью другого пакета: удалите вместо этого тот пакет"
+  },
+  "modpack": {
+    "export": {
+      "section_title": "Поделиться как модпаком",
+      "section_body": "Экспортируйте эту инстанцию как модпак, который друзья смогут импортировать в один шаг. Файлы игры не включаются; внешние моды указываются точной версией.",
+      "button": "Экспортировать модпак",
+      "title": "Экспорт модпака",
+      "description": "Выберите, чем поделиться. Пакеты, установленные извне, указываются точной версией и скачиваются при импорте; в файл попадает только то, чего больше нигде нет.",
+      "confirm": "Экспортировать…",
+      "save_title": "Сохранить модпак",
+      "file_filter": "Модпак (.mcmodpack)",
+      "done": "Модпак сохранён в {{path}}",
+      "failed": "Не удалось экспортировать ({{code}})",
+      "name": "Название",
+      "version": "Версия",
+      "id": "ID пакета",
+      "description_label": "Описание",
+      "id_invalid": "Используйте путь модуля, например modpack.local/my-pack",
+      "version_invalid": "Используйте версию вида 1.0.0",
+      "name_required": "Введите название",
+      "kind_modpack": "Модпак для Minecraft {{game}} с LeviLamina {{leviLamina}}: при импорте создаётся новая инстанция с ними.",
+      "kind_modpack_no_loader": "Модпак для Minecraft {{game}} без LeviLamina: при импорте создаётся новая инстанция этой версии игры.",
+      "game_differs": "Эта инстанция использует Minecraft {{game}}, но LeviLamina этой версии при импорте установит Minecraft {{setup}}.",
+      "player": "Миры игрока",
+      "contents": "Содержимое",
+      "size": "Размер: {{size}}",
+      "empty": "Пока нечем поделиться.",
+      "required": "Обязательно",
+      "progress": "Упаковано {{done}} из {{total}}",
+      "group": {
+        "dependency": "Зависимости",
+        "config": "Настройки модов",
+        "mod": "Моды",
+        "localPackage": "Локальные пакеты",
+        "world": "Миры",
+        "addon": "Аддоны",
+        "behaviorPack": "Пакеты поведения",
+        "resourcePack": "Пакеты ресурсов",
+        "skinPack": "Пакеты скинов"
+      },
+      "group_hint": {
+        "dependency": "Скачиваются при импорте в точной версии, установленной здесь.",
+        "config": "Ваши настройки поверх настроек модов по умолчанию.",
+        "mod": "Включаются в файл как .mcmod.",
+        "localPackage": "Включаются в файл, так как установлены из локальных файлов.",
+        "world": "Включаются в файл как .mcworld.",
+        "addon": "Включаются в файл как .mcaddon.",
+        "behaviorPack": "Включаются в файл как .mcpack.",
+        "resourcePack": "Включаются в файл как .mcpack.",
+        "skinPack": "Включаются в файл как .mcpack."
+      }
+    },
+    "import": {
+      "title": "Импорт модпака",
+      "description": "Этот модпак создаёт новую инстанцию с игрой, для которой он создан, и LeviLamina, если он ему нужен, а затем устанавливает моды, настройки и контент.",
+      "install_here": "Установить в текущую инстанцию",
+      "create": "Создать инстанцию",
+      "download_and_create": "Скачать игру и создать",
+      "target": "Minecraft {{game}} с LeviLamina {{leviLamina}}",
+      "target_game": "Minecraft {{game}}",
+      "target_no_loader": "Minecraft {{game}}, без LeviLamina",
+      "installer_ready": "Установщик игры уже скачан и будет использован повторно.",
+      "installer_download": "Сначала будет скачан установщик игры; после этого вам предложат создать инстанцию.",
+      "installer_missing": "Для этой версии игры нет доступного установщика.",
+      "download_started": "Скачивается Minecraft {{version}}. После загрузки вам предложат создать инстанцию.",
+      "failed": "Не удаётся импортировать этот модпак ({{code}})"
+    }
+  },
+  "packages": {
+    "hooks_confirm": {
+      "title": "Run the commands of these packages?",
+      "body": "These packages run commands on this computer when they are installed or uninstalled. Run them only if you trust the packages.",
+      "run": "Run commands",
+      "skip": "Skip commands",
+      "uninstall": "uninstall",
+      "hint": "Skipping installs the packages without their commands. You are asked again for commands that change. Settings → Packages turns hook commands off."
+    }
+  },
+  "playerOptions": {
+    "section_title": "Параметры игры",
+    "section_body": "Редактирование options.txt игрока: графика, управление и другие настройки, которые игра хранит для каждого игрока.",
+    "open": "Изменить параметры",
+    "title": "Параметры игры (options.txt)",
+    "description": "Значения записываются при сохранении. Сначала закройте игру, иначе она перезапишет их при выходе.",
+    "player": "Игрок",
+    "search": "Поиск по ключам и значениям",
+    "empty": "Параметров нет. Они появятся после запуска игры этим игроком.",
+    "key": "Ключ",
+    "value": "Значение",
+    "add": "Добавить параметр",
+    "remove": "Удалить",
+    "save": "Сохранить",
+    "save_count": "Сохранить изменения ({{count}})",
+    "saved": "Сохранено параметров: {{count}}",
+    "failed": "Не удалось обновить параметры ({{code}})",
+    "backup_hint": "Файл до каждого сохранения хранится рядом как options.txt.backup."
   }
 }

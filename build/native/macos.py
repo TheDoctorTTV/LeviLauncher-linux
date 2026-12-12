@@ -52,24 +52,29 @@ with tempfile.TemporaryDirectory() as scratch:
             subprocess.run(['sips', '-z', str(size*scale), str(size*scale), str(mac_icon), '--out', str(target)], stdout=subprocess.DEVNULL, check=True)
     subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(resources/'AppIcon.icns')], check=True)
 app_version = read_app_version(root/'build/config.yml')
-info={'CFBundleExecutable':'LeviLauncher','CFBundleIdentifier':'org.levimc.levilauncher.native','CFBundleName':'LeviLauncher','CFBundleDisplayName':'LeviLauncher','CFBundlePackageType':'APPL','CFBundleShortVersionString':app_version,'CFBundleVersion':'1','CFBundleIconFile':'AppIcon.icns','LSMinimumSystemVersion':'14.6','NSHighResolutionCapable':True,'NSAppTransportSecurity':{'NSAllowsLocalNetworking':True},'NSSupportsAutomaticGraphicsSwitching':True,'CFBundleURLTypes':[{'CFBundleURLName':'org.levimc.levilauncher.native','CFBundleURLSchemes':['levilauncher'],'CFBundleTypeRole':'Viewer'}]}
+info={'CFBundleExecutable':'LeviLauncher','CFBundleIdentifier':'org.levimc.levilauncher.native','CFBundleName':'LeviLauncher','CFBundleDisplayName':'LeviLauncher','CFBundlePackageType':'APPL','CFBundleShortVersionString':app_version,'CFBundleVersion':'1','CFBundleIconFile':'AppIcon.icns','LSMinimumSystemVersion':'14.6','NSHighResolutionCapable':True,'NSAppTransportSecurity':{'NSAllowsLocalNetworking':True},'NSSupportsAutomaticGraphicsSwitching':True,'CFBundleURLTypes':[{'CFBundleURLName':'org.levimc.levilauncher.native','CFBundleURLSchemes':['levimc'],'CFBundleTypeRole':'Viewer'}]}
 document_types = {
     'mcpack': 'Minecraft Pack',
     'mcaddon': 'Minecraft Add-On',
     'mcworld': 'Minecraft World',
+    'mctemplate': 'Minecraft World Template',
     'mcmod': 'Levi Mod Package',
+    'mcmodpack': 'Levi Modpack',
 }
+# The extensions LeviLauncher defines (and owns) itself; the others are
+# Minecraft's.
+levi_types = {'mcmod', 'mcmodpack'}
 info['CFBundleDocumentTypes'] = [
     {
         'CFBundleTypeName': name,
         'CFBundleTypeRole': 'Editor',
-        'LSHandlerRank': 'Owner' if ext == 'mcmod' else 'Alternate',
+        'LSHandlerRank': 'Owner' if ext in levi_types else 'Alternate',
         'LSItemContentTypes': [f'org.levimc.levilauncher.{ext}'],
     }
     for ext, name in document_types.items()
 ]
 for ext, name in document_types.items():
-    key = 'UTExportedTypeDeclarations' if ext == 'mcmod' else 'UTImportedTypeDeclarations'
+    key = 'UTExportedTypeDeclarations' if ext in levi_types else 'UTImportedTypeDeclarations'
     info.setdefault(key, []).append({
         'UTTypeIdentifier': f'org.levimc.levilauncher.{ext}',
         'UTTypeDescription': name,

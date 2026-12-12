@@ -220,9 +220,6 @@ func parseEntryAt(element any, path string) (pkgmodel.Entry, error) {
 			mcmods++
 		}
 	}
-	if mcmods > 1 {
-		return e, invalid(path+".assets", "has more than one asset of type \"mcmod\"", nil)
-	}
 
 	if e.Side, err = readRequired(obj, "side", path, readSide); err != nil {
 		return e, err
@@ -230,8 +227,16 @@ func parseEntryAt(element any, path string) (pkgmodel.Entry, error) {
 	if e.Platform, err = readRequired(obj, "platform", path, readPlatform); err != nil {
 		return e, err
 	}
-	if e.Deps, err = readOptional(obj, "deps", path, readDependencies); err != nil {
+	deps, err := readOptional(obj, "deps", path, readDependencies)
+	if err != nil {
 		return e, err
+	}
+	e.Deps, e.Modpack, e.Game = deps.deps, deps.modpack, deps.game
+	// Only the entry of a modpack may have several mods
+	// (lip.toml(5), "Assets").
+	if mcmods > 1 && !e.Modpack {
+		return e, invalid(path+".assets", "has more than one asset of type \"mcmod\", which only the"+
+			" entry of a modpack (\""+pkgmodel.ModpackKey+"\") may have", nil)
 	}
 	if e.Preserve, err = readOptional(obj, "preserve", path, arrayOf(readGlob)); err != nil {
 		return e, err
@@ -312,32 +317,69 @@ func readPlatform(element any, path string) (string, error) {
 	return platform, nil
 }
 
-func readDependencies(element any, path string) ([]pkgmodel.Dep, error) {
+// dependencies are the dependencies of "deps", whether it has the virtual
+// dependency "@modpack", and the range of its game dependency
+// (pkgmodel.MinecraftID), which is not one of deps.
+type dependencies struct {
+	deps    []pkgmodel.Dep
+	modpack bool
+	game    string
+}
+
+func readDependencies(element any, path string) (dependencies, error) {
 	obj, err := requireObject(element, path)
 	if err != nil {
-		return nil, err
+		return dependencies{}, err
 	}
-	deps := []pkgmodel.Dep{}
+	deps := dependencies{deps: []pkgmodel.Dep{}}
 	for _, name := range obj.Keys() {
 		value, _ := obj.Get(name)
 		memberPath := fmt.Sprintf("%s[\"%s\"]", path, name)
+		if pkgmodel.IsVirtualDependency(name) {
+			text, err := readString(value, memberPath)
+			if err != nil {
+				return dependencies{}, err
+			}
+			if problem := pkgmodel.VirtualDependencyProblem(name, text); problem != "" {
+				return dependencies{}, invalid(memberPath, problem, nil)
+			}
+			deps.modpack = true
+			continue
+		}
+		// A name without a path prefix is github.com/LiteLDev/<name>.
+		name = pkgmodel.ExpandBare(name)
 		source, reason, ok := ref.TryParse(name, false)
 		if !ok || source.Kind != ref.KindSpec || source.GitRef != nil {
 			suffix := ""
 			if !ok {
 				suffix = " (" + reason + ")"
 			}
-			return nil, invalid(memberPath,
+			return dependencies{}, invalid(memberPath,
 				fmt.Sprintf("'%s' is not <package id> or <package id>#<variant>%s", name, suffix), nil)
 		}
 		text, err := readString(value, memberPath)
 		if err != nil {
-			return nil, err
+			return dependencies{}, err
 		}
 		if _, err := semver.ParseVersionRange(text); err != nil {
-			return nil, invalid(memberPath, fmt.Sprintf("'%s' is not a version range", text), err)
+			return dependencies{}, invalid(memberPath, fmt.Sprintf("'%s' is not a version range", text), err)
 		}
-		deps = append(deps, pkgmodel.Dep{Key: name, Range: text})
+		if pkgmodel.IsGameDependency(name) {
+			if deps.game != "" {
+				return dependencies{}, invalid(memberPath,
+					fmt.Sprintf("'%s' is the game dependency, which appears more than once", name), nil)
+			}
+			deps.game = text
+			continue
+		}
+		for _, d := range deps.deps {
+			if ref.NamesEqual(d.Key, name) {
+				return dependencies{}, invalid(memberPath,
+					fmt.Sprintf("'%s' appears more than once (a name without a path prefix is %s<name>)",
+						name, pkgmodel.BarePrefix), nil)
+			}
+		}
+		deps.deps = append(deps.deps, pkgmodel.Dep{Key: name, Range: text})
 	}
 	return deps, nil
 }
@@ -372,6 +414,16 @@ func readAsset(element any, path string) (pkgmodel.Asset, error) {
 		if obj.Has("place") {
 			return pkgmodel.Asset{}, invalid(path+".place", "is not allowed for an asset of type \""+typ+"\"", nil)
 		}
+		if obj.Has("src") {
+			if obj.Has("urls") {
+				return pkgmodel.Asset{}, invalid(path+".src", "is not allowed together with \"urls\"", nil)
+			}
+			src, err := readRequired(obj, "src", path, readAssetSrc)
+			if err != nil {
+				return pkgmodel.Asset{}, err
+			}
+			return pkgmodel.Asset{Type: pkgmodel.AssetType(typ), URLs: []string{}, Src: src, Place: []pkgmodel.Placement{}}, nil
+		}
 		urls, err := readRequired(obj, "urls", path, readURLs)
 		if err != nil {
 			return pkgmodel.Asset{}, err
@@ -381,6 +433,19 @@ func readAsset(element any, path string) (pkgmodel.Asset, error) {
 		return pkgmodel.Asset{}, invalid(path+".type",
 			"must be \"self\", \"zip\", \"mcmod\", \"mcpack\", \"mcaddon\" or \"mcworld\"", nil)
 	}
+}
+
+// readAssetSrc reads the src of an asset: a path that names a file of the
+// archive of the package, not a directory or a glob.
+func readAssetSrc(element any, path string) (string, error) {
+	src, err := readPath(element, path)
+	if err != nil {
+		return "", err
+	}
+	if (pkgmodel.Placement{Src: src}).Form() != pkgmodel.PlacementFile {
+		return "", invalid(path, fmt.Sprintf("'%s' must name a file of the archive of the package", src), nil)
+	}
+	return src, nil
 }
 
 func readURLs(element any, path string) ([]string, error) {

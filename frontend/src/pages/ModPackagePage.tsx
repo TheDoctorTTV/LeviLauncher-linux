@@ -1,4 +1,6 @@
 import DefaultAppIcon from "@/assets/images/appicon.png";
+import { InstalledPackagePanel } from "@/components/resource/InstalledPackagePanel";
+import { useFreshResourcePackages } from "@/utils/resourcePackages";
 import {
   ModalDescription,
   ModalDetails,
@@ -14,7 +16,6 @@ import {
   Select,
   Skeleton,
   Spinner,
-  Tabs,
   Tooltip,
   toast,
 } from "@heroui/react";
@@ -33,11 +34,10 @@ import { ProjectShareButton } from "@/components/ProjectShareButton";
 
 import { Browser } from "@wailsio/runtime";
 import { motion } from "framer-motion";
-import ReactMarkdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
-import rehypeSlug from "rehype-slug";
+import {
+  MarkdownReadme,
+  githubRepoRefOf,
+} from "@/components/resource/MarkdownReadme";
 import {
   ModVersionList,
   type FileGameVersionState,
@@ -46,10 +46,10 @@ import { shouldDisableAnimations } from "@/hooks/useAnimations";
 import {
   LuClock,
   LuDownload,
+  LuFlame,
   LuGamepad2,
   LuGlobe,
   LuScale,
-  LuStar,
   LuUser,
 } from "react-icons/lu";
 import { ModTagChips } from "@/components/ModTagChips";
@@ -58,9 +58,12 @@ import {
   ListVersionMetas,
 } from "bindings/github.com/liteldev/LeviLauncher/internal/app/versionservice";
 import {
+  FetchHistoricalVersions,
   GetPackageReadme,
   InstallPackage,
+  IsMirrorEnabled,
 } from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
+import { pickSetupTarget } from "@/utils/modIntelligenceResolver";
 import { PageContainer } from "@/components/PageContainer";
 import { UnifiedModal } from "@/components/UnifiedModal";
 import { COMPONENT_STYLES } from "@/constants/componentStyles";
@@ -70,7 +73,7 @@ import { readCurrentVersionName } from "@/utils/currentVersion";
 import { useCurrentVersion } from "@/utils/CurrentVersionContext";
 import { useLeviLamina } from "@/utils/LeviLaminaContext";
 import { useModIntelligence } from "@/utils/ModIntelligenceContext";
-import { formatDateStr } from "@/utils/formatting";
+import { formatDateStr, formatFullNumber, formatNumber } from "@/utils/formatting";
 import {
   PackageTaskProgress,
   usePackageTaskProgress,
@@ -84,6 +87,7 @@ import {
 } from "@/utils/modIntelligenceResolver";
 import {
   fetchPackageDetail,
+  isGameVersionCompatible,
   isLeviLaminaVersionCompatible,
   resolveSupportedGameVersionsByLLRanges,
   type PackageDetail,
@@ -91,17 +95,22 @@ import {
   type PackageVariantDetail,
 } from "@/utils/content";
 import {
+  displayIdentity,
+  displayPackageId,
+  foldVariantIdentifier,
   LAUNCHER_PLATFORM,
   licenseFamily,
   licenseOf,
   ownerUrl,
 } from "@/utils/modCatalog";
 
-type GithubRepoRef = {
-  owner: string;
-  repo: string;
-};
-
+import { AdaptiveSelectPopover } from "@/components/AdaptivePopover";
+import { ResourceIcon } from "@/components/resource/ResourceIcon";
+import { pickReadme } from "@/utils/resourceItem";
+import {
+  ResourceDetailHero,
+  ResourceDetailTabs,
+} from "@/components/resource/ResourceDetail";
 const LEVIMC_MODS_PAGE_BASE = "https://levimc.org/mods/";
 
 /**
@@ -193,69 +202,6 @@ const getVariantDisplayLabel = (
   return variantKey || defaultLabel;
 };
 
-const hasUrlScheme = (value: string): boolean =>
-  /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(value);
-
-const resolveMarkdownUrl = (
-  rawUrl: string | undefined,
-  repoRef: GithubRepoRef | null,
-  target: "link" | "image",
-): string => {
-  const raw = String(rawUrl || "").trim();
-  if (!raw) return "";
-  if (raw.startsWith("#")) return raw;
-  if (raw.startsWith("//")) return `https:${raw}`;
-  if (hasUrlScheme(raw)) return raw;
-  if (!repoRef) return raw;
-
-  const root = target === "image" ? "raw.githubusercontent.com" : "github.com";
-  const type = target === "image" ? "HEAD" : "blob/HEAD";
-  const base = `https://${root}/${repoRef.owner}/${repoRef.repo}/${type}/`;
-  const normalized = raw.startsWith("/") ? raw.slice(1) : raw;
-
-  try {
-    return new URL(normalized, base).toString();
-  } catch {
-    return raw;
-  }
-};
-
-const isBadgeImage = (src: string): boolean =>
-  /(?:^|\/\/)img\.shields\.io\//i.test(src);
-
-const slugifyHeading = (value: string): string => {
-  const slug = value
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-  return slug || "section";
-};
-
-const decodeHash = (href: string): string => {
-  const raw = href.startsWith("#") ? href.slice(1) : href;
-  try {
-    return decodeURIComponent(raw).trim();
-  } catch {
-    return raw.trim();
-  }
-};
-
-const isOpenableExternalUrl = (href: string): boolean => {
-  try {
-    const parsed = new URL(href);
-    return (
-      parsed.protocol === "http:" ||
-      parsed.protocol === "https:" ||
-      parsed.protocol === "mailto:"
-    );
-  } catch {
-    return false;
-  }
-};
-
 const getErrorCode = (value: unknown): string => {
   const source =
     typeof value === "string"
@@ -273,7 +219,8 @@ const ModPackagePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { refresh: refreshPackages } = useFreshResourcePackages();
+  const { t, i18n } = useTranslation();
   const { runWithPackageTask } = usePackageTaskConsole();
   const pkgProgress = usePackageTaskProgress();
   const { currentVersionName } = useCurrentVersion();
@@ -321,9 +268,9 @@ const ModPackagePage: React.FC = () => {
     useState<string>("");
   const [actionRunning, setActionRunning] = useState<boolean>(false);
   const [instancesLoaded, setInstancesLoaded] = useState<boolean>(false);
-  // The install dialog was opened by a levilauncher:// link.
+  // The install dialog was opened by a levimc:// link.
   const [linkDialog, setLinkDialog] = useState<boolean>(false);
-  // Why a levilauncher:// link could not open the install dialog.
+  // Why a levimc:// link could not open the install dialog.
   const [linkProblem, setLinkProblem] = useState<string>("");
   const handledLinkKeyRef = useRef<string>("");
 
@@ -349,89 +296,13 @@ const ModPackagePage: React.FC = () => {
       : undefined,
   );
 
-  const githubRepoRef = useMemo<GithubRepoRef | null>(() => {
-    if (!pkg?.projectUrl) return null;
-    try {
-      const url = new URL(pkg.projectUrl);
-      if (url.hostname !== "github.com") return null;
-      const [owner, repo] = url.pathname.split("/").filter(Boolean);
-      if (!owner || !repo) return null;
-      return { owner, repo };
-    } catch {
-      return null;
-    }
-  }, [pkg?.projectUrl]);
+  const githubRepoRef = useMemo(
+    () => githubRepoRefOf(pkg?.projectUrl),
+    [pkg?.projectUrl],
+  );
 
   const siteUrl = useMemo(() => (pkg ? modSiteUrlOf(pkg) : ""), [pkg]);
 
-  const markdownComponents = useMemo<Components>(() => {
-    return {
-      img: ({ src, alt, className, node: _node, ...props }) => {
-        const resolvedSrc = resolveMarkdownUrl(src, githubRepoRef, "image");
-        const badge = isBadgeImage(resolvedSrc);
-        return (
-          <img
-            {...props}
-            src={resolvedSrc}
-            alt={alt || ""}
-            loading="lazy"
-            className={cn(
-              className,
-              "max-w-full h-auto",
-              badge
-                ? "!inline-block !align-middle !my-0 !mx-0 !rounded-none"
-                : "inline-block align-middle rounded-lg",
-            )}
-          />
-        );
-      },
-      a: ({ href, children, className, node: _node, ...props }) => {
-        const resolvedHref = resolveMarkdownUrl(href, githubRepoRef, "link");
-        const isHashAnchor = resolvedHref.startsWith("#");
-        return (
-          <a
-            {...props}
-            href={resolvedHref || href}
-            target={isHashAnchor ? undefined : "_blank"}
-            rel={isHashAnchor ? undefined : "noreferrer"}
-            className={cn(className, "text-brand-600 dark:text-brand-500")}
-            onClick={(event) => {
-              if (!resolvedHref) return;
-              if (isHashAnchor) {
-                event.preventDefault();
-                const anchor = decodeHash(resolvedHref);
-                if (!anchor) return;
-
-                const candidates = [
-                  anchor,
-                  anchor.toLowerCase(),
-                  slugifyHeading(anchor),
-                ];
-                for (const candidate of candidates) {
-                  const target = tabsRef.current?.querySelector(
-                    `[id="${CSS.escape(candidate)}"], [id="${CSS.escape(`user-content-${candidate}`)}"]`,
-                  );
-                  if (!(target instanceof HTMLElement)) continue;
-                  target.scrollIntoView({
-                    behavior: shouldDisableAnimations() ? "auto" : "smooth",
-                    block: "start",
-                  });
-                  break;
-                }
-                return;
-              }
-
-              if (!isOpenableExternalUrl(resolvedHref)) return;
-              event.preventDefault();
-              Browser.OpenURL(resolvedHref);
-            }}
-          >
-            {children}
-          </a>
-        );
-      },
-    };
-  }, [githubRepoRef]);
 
   const resolveErrorText = useCallback(
     (value: unknown) => {
@@ -578,6 +449,12 @@ const ModPackagePage: React.FC = () => {
     setReadmeLoading(true);
 
     const fetchReadme = async () => {
+      // The catalogue gives the READMEs of a mod, in its languages.
+      const fromCatalog = pickReadme(pkg.detail?.readmes, i18n.language);
+      if (fromCatalog) {
+        setReadmeContent(fromCatalog);
+        return;
+      }
       try {
         const text = await GetPackageReadme(pkg.projectUrl);
         if (cancelled) return;
@@ -601,7 +478,7 @@ const ModPackagePage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [pkg?.projectUrl]);
+  }, [pkg?.projectUrl, pkg?.detail, i18n.language]);
 
   useEffect(() => {
     let cancelled = false;
@@ -729,9 +606,11 @@ const ModPackagePage: React.FC = () => {
     });
   }, [getInstanceSnapshot, instanceOptions, snapshotRevision, toInstanceState]);
 
+  // A link naming a legacy client variant (`#client_lua`, from an older
+  // levimc.org link) selects the variant it is folded into.
   const routeVariantIdentifier = useMemo<string>(() => {
     const raw = String(identifier || "").trim();
-    return raw.includes("#") ? raw : "";
+    return raw.includes("#") ? foldVariantIdentifier(raw) : "";
   }, [identifier]);
 
   const packageVariants = useMemo<PackageVariantDetail[]>(
@@ -791,11 +670,13 @@ const ModPackagePage: React.FC = () => {
   /** A dependency key's mod name (`<id>#<variant>` → `Name#variant`), from the detail's dependencies. */
   const dependencyName = useCallback(
     (key: string): string => {
-      const hash = key.indexOf("#");
-      const id = hash < 0 ? key : key.slice(0, hash);
-      const variant = hash < 0 ? "" : key.slice(hash);
+      const shown = displayIdentity(key);
+      const hash = shown.indexOf("#");
+      const id = hash < 0 ? shown : shown.slice(0, hash);
+      const variant = hash < 0 ? "" : shown.slice(hash);
       const ref = pkg?.detail?.dependencies[id.toLowerCase()];
-      return ref?.name ? `${ref.name}${variant}` : key;
+      // The lookup uses the id; only what is shown drops levimc.internal.
+      return ref?.name ? `${ref.name}${variant}` : displayPackageId(shown);
     },
     [pkg?.detail],
   );
@@ -809,10 +690,17 @@ const ModPackagePage: React.FC = () => {
     () =>
       activeVariantFiles.map((file) => {
         const hasLLRequirement = file.llDependencyRanges.length > 0;
+        // The ranges of the client game the version depends on: the game of
+        // the instance must satisfy them, with or without LeviLamina.
+        const gameRanges = file.gameDependencyRanges || [];
         const supportedGameVersions = hasLLRequirement
           ? resolveSupportedGameVersionsByLLRanges(
               file.llDependencyRanges,
               gameToLLVersions,
+            ).filter(
+              (game) =>
+                gameRanges.length === 0 ||
+                isGameVersionCompatible(game, gameRanges),
             )
           : [];
 
@@ -820,6 +708,7 @@ const ModPackagePage: React.FC = () => {
           file,
           supportedGameVersions,
           hasLLRequirement,
+          gameRanges,
         };
       }),
     [activeVariantFiles, gameToLLVersions],
@@ -840,6 +729,14 @@ const ModPackagePage: React.FC = () => {
   }, [instanceGameVersions, installDialogSelectedInstance]);
 
   const dialogRequiresLL = Boolean(installDialogFileState?.hasLLRequirement);
+  const dialogRequiresGame = Boolean(installDialogFileState?.gameRanges?.length);
+
+  // The release GDK builds that can be downloaded, read once a version that
+  // needs another game is chosen: a new instance of such a build can run it.
+  const [gdkReleaseVersions, setGdkReleaseVersions] = useState<
+    string[] | null
+  >(null);
+  const gdkReleaseVersionsRequested = useRef(false);
 
   const dialogInstancePackageState =
     useMemo<InstancePackageState | null>(() => {
@@ -904,12 +801,48 @@ const ModPackagePage: React.FC = () => {
     dialogInstanceLLState?.installedVersion || "",
   ).trim();
 
+  const installDialogGameVersionCompatible = useMemo<boolean>(() => {
+    if (!installDialogFileState) return false;
+    const gameRanges = installDialogFileState.gameRanges || [];
+    if (
+      gameRanges.length > 0 &&
+      !isGameVersionCompatible(installDialogInstanceGameVersion, gameRanges)
+    ) {
+      return false;
+    }
+    if (!installDialogFileState.hasLLRequirement) return true;
+    if (!mappingAvailable) return false;
+    if (!installDialogInstanceGameVersion) return false;
+
+    const supported = new Set(installDialogFileState.supportedGameVersions);
+    return supported.has(installDialogInstanceGameVersion);
+  }, [
+    installDialogFileState,
+    installDialogInstanceGameVersion,
+    mappingAvailable,
+  ]);
+
+  // A version the instance's game cannot run needs another game, not
+  // LeviLamina: the loader hints and the loader page do not apply then.
+  // A version for the client game alone needs no LeviLamina mapping to tell.
+  const dialogGameIncompatible =
+    (dialogRequiresLL || dialogRequiresGame) &&
+    (!dialogRequiresLL || (mappingReady && mappingAvailable)) &&
+    Boolean(installDialogInstanceGameVersion) &&
+    !installDialogGameVersionCompatible;
+
   const installDialogPrimaryActionLabelKey = useMemo<string>(() => {
-    if (dialogRequiresLL && !dialogLLStateLoading && !dialogLLInstalled) {
+    if (
+      dialogRequiresLL &&
+      !dialogGameIncompatible &&
+      !dialogLLStateLoading &&
+      !dialogLLInstalled
+    ) {
       return "catalog.files.redirect";
     }
     return installDialogActionLabelKey;
   }, [
+    dialogGameIncompatible,
     dialogLLInstalled,
     dialogLLStateLoading,
     dialogRequiresLL,
@@ -1009,18 +942,88 @@ const ModPackagePage: React.FC = () => {
     queryInstancePackageState,
   ]);
 
-  const installDialogGameVersionCompatible = useMemo<boolean>(() => {
-    if (!installDialogFileState) return false;
-    if (!installDialogFileState.hasLLRequirement) return true;
-    if (!mappingAvailable) return false;
-    if (!installDialogInstanceGameVersion) return false;
+  // A modpack sets up the game of its game dependency: the client game,
+  // LeviLamina (which runs on certain games), or both.
+  const dialogNeedsOtherGame =
+    installDialogOpen &&
+    Boolean(installDialogFileState?.file.modpack) &&
+    (dialogRequiresLL || dialogRequiresGame) &&
+    (!dialogRequiresLL || (mappingReady && mappingAvailable)) &&
+    !installDialogGameVersionCompatible;
 
-    const supported = new Set(installDialogFileState.supportedGameVersions);
-    return supported.has(installDialogInstanceGameVersion);
+  useEffect(() => {
+    if (!dialogNeedsOtherGame || gdkReleaseVersionsRequested.current) return;
+    gdkReleaseVersionsRequested.current = true;
+    void (async () => {
+      try {
+        const preferCN = await IsMirrorEnabled();
+        const data: any = await FetchHistoricalVersions(preferCN);
+        if (!data?._source) throw new Error("version catalog unavailable");
+        setGdkReleaseVersions(
+          (data.releaseVersions || [])
+            .map((v: any) =>
+              String(v?.version || "").replace(/^Release\s*/, "").trim(),
+            )
+            .filter(Boolean),
+        );
+      } catch (e) {
+        console.error("FetchHistoricalVersions failed", e);
+        gdkReleaseVersionsRequested.current = false;
+      }
+    })();
+  }, [dialogNeedsOtherGame]);
+
+  // The game and LeviLamina of a new instance on which the chosen version
+  // runs, as the package manager sets up the game of a pack (a modpack
+  // version only: dialogNeedsOtherGame).
+  const dialogSetupTarget = useMemo(() => {
+    if (!dialogNeedsOtherGame || !gdkReleaseVersions) return null;
+    return pickSetupTarget({
+      llRanges: installDialogFileState?.file.llDependencyRanges || [],
+      gameRanges: installDialogFileState?.gameRanges || [],
+      gameToLLVersions,
+      availableGames: gdkReleaseVersions,
+    });
   }, [
+    dialogNeedsOtherGame,
+    gameToLLVersions,
+    gdkReleaseVersions,
     installDialogFileState,
-    installDialogInstanceGameVersion,
-    mappingAvailable,
+  ]);
+
+  const handleCreateInstanceForVersion = useCallback(() => {
+    if (!dialogSetupTarget || !installDialogTriggerVersion) return;
+    setInstallDialogOpen(false);
+    // LeviLamina is set up only for a version that depends on it
+    // (llVersion); for one that depends on the client game alone, the user
+    // may still turn it on when LeviLamina supports the game.
+    const llVersion = dialogSetupTarget.llVersion;
+    navigate(ROUTES.install, {
+      state: {
+        mirrorVersion: dialogSetupTarget.gameVersion,
+        mirrorType: "Release",
+        packageType: "gdk",
+        isLeviLaminaSupported:
+          Boolean(llVersion) ||
+          Boolean(gameToLLVersions?.[dialogSetupTarget.gameVersion]?.length),
+        ...(llVersion ? { llVersion } : {}),
+        pendingPackage: {
+          identifier: activePackageIdentifier,
+          name: pkg?.name || activePackageIdentifier,
+          version: installDialogTriggerVersion,
+        },
+        returnTo: `${location.pathname}${location.search}`,
+      },
+    });
+  }, [
+    activePackageIdentifier,
+    dialogSetupTarget,
+    gameToLLVersions,
+    installDialogTriggerVersion,
+    location.pathname,
+    location.search,
+    navigate,
+    pkg?.name,
   ]);
 
   const installDialogVersionInstallable = useMemo<boolean>(() => {
@@ -1098,16 +1101,21 @@ const ModPackagePage: React.FC = () => {
     if (!installDialogOpen) setLinkDialog(false);
   }, [installDialogOpen]);
 
-  // A levilauncher:// link (useDeepLinks) opens this page with `link=1`, the
+  // A levimc:// link (useDeepLinks) opens this page with `link=1`, the
   // version in `version` and the variant after `#` in the id. It only opens
   // the install dialog; the user picks the instance and confirms.
-  const linkRequest = useMemo<{ version: string; variant: string } | null>(() => {
+  const linkRequest = useMemo<{
+    version: string;
+    variant: string;
+    server: boolean;
+  } | null>(() => {
     const params = new URLSearchParams(location.search);
     if (params.get("link") !== "1") return null;
     const hash = identifier.indexOf("#");
     return {
       version: String(params.get("version") || "").trim(),
       variant: hash < 0 ? "" : identifier.slice(hash + 1).trim(),
+      server: params.get("side") === "server",
     };
   }, [identifier, location.search]);
 
@@ -1130,6 +1138,13 @@ const ModPackagePage: React.FC = () => {
     handledLinkKeyRef.current = location.key;
 
     const name = pkg.name || pkg.identifier;
+    // A link of the server is lip's; the backend found no lip to hand it to.
+    if (linkRequest.server) {
+      setLinkProblem(
+        t("deeplink.server_needs_lip", { name, url: "https://levimc.org/lip/" }),
+      );
+      return;
+    }
     if (
       linkRequest.variant &&
       !visiblePackageVariants.some((variant) => variant.key === linkRequest.variant)
@@ -1161,7 +1176,7 @@ const ModPackagePage: React.FC = () => {
           .map((file) => file.version)
           .sort((a, b) => compareVersions(b, a))[0] || "";
       version =
-        newest(activeVariantFiles.filter((file) => !file.prerelease)) ||
+        newest(activeVariantFiles.filter((file) => !file.version.includes("-"))) ||
         newest(activeVariantFiles);
       if (!version) {
         setLinkProblem(
@@ -1204,6 +1219,10 @@ const ModPackagePage: React.FC = () => {
       const gameVersion = normalizeGameVersion(
         instanceGameVersions[instanceName] || "",
       );
+      const gameRanges = installDialogFileState?.gameRanges || [];
+      if (gameRanges.length > 0 && !isGameVersionCompatible(gameVersion, gameRanges)) {
+        return false;
+      }
       if (installDialogFileState?.hasLLRequirement) {
         return (
           mappingAvailable &&
@@ -1333,6 +1352,7 @@ const ModPackagePage: React.FC = () => {
         ...prev,
         [installDialogSelectedInstance]: toInstanceState(packageState),
       }));
+      void refreshPackages();
       setInstallDialogOpen(false);
       setInstallDialogTriggerVersion("");
     } catch (actionError) {
@@ -1490,159 +1510,158 @@ const ModPackagePage: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
-          <Card className={cn(LAYOUT.GLASS_CARD.BASE, "mb-6")}>
-            <Card.Content className="p-6">
-              <div className="flex flex-col md:flex-row gap-6">
-                <div className="shrink-0">
-                  {pkg.avatarUrl ? (
-                    <img
-                      src={pkg.avatarUrl}
-                      alt={pkg.name}
-                      className={
-                        "w-32 h-32 object-cover rounded-2xl shadow-lg bg-surface-secondary"
-                      }
-                    />
-                  ) : (
-                    <div className="w-32 h-32 rounded-2xl bg-surface-secondary shadow-lg flex items-center justify-center text-muted">
-                      <LuDownload size={36} />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex min-w-0 flex-col grow gap-3">
-                  <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground dark:text-zinc-100 pb-1 break-words">
-                    {pkg.name}
-                  </h1>
-
-                  <div className="flex items-center gap-3 text-muted dark:text-zinc-400 text-sm flex-wrap">
-                    <div className="flex items-center gap-1">
-                      <LuUser size={14} aria-hidden="true" />
-                      {pkg.owner ? (
-                        <button
-                          type="button"
-                          className="font-medium text-foreground dark:text-zinc-200 hover:text-brand-600 dark:hover:text-brand-500 hover:underline rounded focus-visible:outline-2 focus-visible:outline-focus"
-                          title={ownerUrl(pkg.owner)}
-                          onClick={() => Browser.OpenURL(ownerUrl(pkg.owner))}
-                        >
-                          {t("catalog.by_author_inline", { author: pkg.owner })}
-                        </button>
-                      ) : (
-                        <span className="font-medium text-foreground dark:text-zinc-200">
-                          {t("common.unknown")}
-                        </span>
-                      )}
-                      {pkg.owner ? (
-                        <button
-                          type="button"
-                          className="ml-1 text-xs text-brand-600 dark:text-brand-500 hover:underline rounded focus-visible:outline-2 focus-visible:outline-focus"
-                          onClick={() =>
-                            navigate(
-                              `${ROUTES.modCatalog}?author=${encodeURIComponent(pkg.owner)}`,
-                            )
-                          }
-                        >
-                          {t("catalog.filters.more_by_owner", { owner: pkg.owner })}
-                        </button>
-                      ) : null}
-                    </div>
-                    <span className="w-1 h-1 rounded-full bg-surface-quaternary"></span>
-                    <div className="flex items-center gap-1">
-                      <LuClock size={14} aria-hidden="true" />
-                      <span>{formatDateStr(pkg.updated)}</span>
-                    </div>
-                    <span className="w-1 h-1 rounded-full bg-surface-quaternary"></span>
-                    <div
-                      className="flex items-center gap-1"
-                      title={t("catalog.sort_options.stars")}
-                    >
-                      <LuStar size={14} className="text-amber-500" aria-hidden="true" />
-                      <span>{pkg.stars}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    <ModTagChips tags={pkg.tags} className="gap-2" />
-                    <Chip size="sm" variant="secondary">
-                      {<LuScale size={12} aria-hidden="true" />}
-                      <Chip.Label>
-                        {t("catalog.filters.license")}:{" "}
-                        {t(`catalog.license.${licenseFamily(licenseOf(pkg))}`)}
-                        {licenseOf(pkg) ? (
-                          <span className="ml-1 font-mono text-[0.85em] text-muted dark:text-zinc-500">
-                            {licenseOf(pkg)}
-                          </span>
-                        ) : null}
-                      </Chip.Label>
-                    </Chip>
-                    <Chip size="sm" variant="secondary">
-                      {<LuGamepad2 size={12} aria-hidden="true" />}
-                      <Chip.Label className="select-text">
-                        {t("catalog.mod_id")}:{" "}
-                        {pkg.projectUrl ? (
-                          <button
-                            type="button"
-                            className="select-text text-brand-600 dark:text-brand-500 hover:underline cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-focus"
-                            title={pkg.projectUrl}
-                            onClick={() => Browser.OpenURL(pkg.projectUrl)}
-                          >
-                            {pkg.identifier}
-                          </button>
-                        ) : (
-                          pkg.identifier
-                        )}
-                      </Chip.Label>
-                    </Chip>
-                  </div>
-
-                  <p className="text-muted dark:text-zinc-400 mt-4 text-sm leading-relaxed max-w-4xl">
-                    {pkg.description || t("catalog.no_description")}
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-3 min-w-[240px] md:border-l md:border-border md:pl-8 justify-center">
-                  <Button
-                    size="lg"
-                    onPress={() => {
-                      setSelectedTab("files");
-                      setTimeout(() => {
-                        tabsRef.current?.scrollIntoView({
-                          behavior: shouldDisableAnimations()
-                            ? "auto"
-                            : "smooth",
-                          block: "start",
-                        });
-                      }, 100);
-                    }}
-                    variant={"secondary"}
-                    className={
-                      "w-full font-semibold shadow-md shadow-brand-900/20 brand-primary-foreground bg-brand-500 hover:bg-brand-500"
+          <ResourceDetailHero
+            className="mb-6"
+            icon={<ResourceIcon srcs={[pkg.avatarUrl]} alt={pkg.name} size="lg" />}
+            title={pkg.name}
+            meta={[
+              <div className="flex items-center gap-1">
+                <LuUser size={14} aria-hidden="true" />
+                {pkg.owner ? (
+                  <button
+                    type="button"
+                    className="font-medium text-foreground dark:text-zinc-200 hover:text-brand-600 dark:hover:text-brand-500 hover:underline rounded focus-visible:outline-2 focus-visible:outline-focus"
+                    title={ownerUrl(pkg.owner)}
+                    onClick={() => Browser.OpenURL(ownerUrl(pkg.owner))}
+                  >
+                    {t("catalog.by_author_inline", { author: pkg.owner })}
+                  </button>
+                ) : (
+                  <span className="font-medium text-foreground dark:text-zinc-200">
+                    {t("common.unknown")}
+                  </span>
+                )}
+                {pkg.owner ? (
+                  <button
+                    type="button"
+                    className="ml-1 text-xs text-brand-600 dark:text-brand-500 hover:underline rounded focus-visible:outline-2 focus-visible:outline-focus"
+                    onClick={() =>
+                      navigate(
+                        `${ROUTES.modCatalog}?author=${encodeURIComponent(pkg.owner)}`,
+                      )
                     }
                   >
-                    {<LuDownload size={20} />}
-                    {t("catalog.files.install")}
-                  </Button>
-                  <div className="flex gap-2 justify-center">
-                    {siteUrl && (
-                      <Tooltip>
-                        <Button
-                          onPress={() => Browser.OpenURL(siteUrl)}
-                          isIconOnly
-                          aria-label={t("audit.mods.project_page")}
-                          variant={"secondary"}
-                        >
-                          <LuGlobe size={20} />
-                        </Button>
-                        <Tooltip.Content>
-                          {t("audit.mods.project_page")}
-                        </Tooltip.Content>
-                      </Tooltip>
+                    {t("catalog.filters.more_by_owner", { owner: pkg.owner })}
+                  </button>
+                ) : null}
+              </div>,
+              // downloads · heat · updated, as the list rows; a missing count is left out.
+              ...(pkg.downloads
+                ? [
+                    <div className="flex items-center gap-1">
+                      <LuDownload size={14} aria-hidden="true" />
+                      <span>
+                        {t("catalog.downloads_count", {
+                          count: pkg.downloads,
+                          value: formatFullNumber(pkg.downloads),
+                        })}
+                      </span>
+                    </div>,
+                  ]
+                : []),
+              ...(pkg.heat
+                ? [
+                    <div
+                      className="flex items-center gap-1"
+                      title={t("catalog.sort_options.popularity")}
+                    >
+                      <LuFlame size={14} className="text-orange-500" aria-hidden="true" />
+                      <span>{formatNumber(pkg.heat)}</span>
+                    </div>,
+                  ]
+                : []),
+              ...(pkg.updated
+                ? [
+                    <div className="flex items-center gap-1">
+                      <LuClock size={14} aria-hidden="true" />
+                      <span>{t("catalog.updated_date", { date: formatDateStr(pkg.updated) })}</span>
+                    </div>,
+                  ]
+                : []),
+            ]}
+            chips={
+              <>
+                <ModTagChips tags={pkg.tags} className="gap-2" />
+                <Chip size="sm" variant="secondary">
+                  {<LuScale size={12} aria-hidden="true" />}
+                  <Chip.Label>
+                    {t("catalog.filters.license")}:{" "}
+                    {t(`catalog.license.${licenseFamily(licenseOf(pkg))}`)}
+                    {licenseOf(pkg) ? (
+                      <span className="ml-1 font-mono text-[0.85em] text-muted dark:text-zinc-500">
+                        {licenseOf(pkg)}
+                      </span>
+                    ) : null}
+                  </Chip.Label>
+                </Chip>
+                <Chip size="sm" variant="secondary">
+                  {<LuGamepad2 size={12} aria-hidden="true" />}
+                  <Chip.Label className="select-text">
+                    {t("catalog.mod_id")}:{" "}
+                    {pkg.projectUrl ? (
+                      <button
+                        type="button"
+                        className="select-text text-brand-600 dark:text-brand-500 hover:underline cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-focus"
+                        title={pkg.projectUrl}
+                        onClick={() => Browser.OpenURL(pkg.projectUrl)}
+                      >
+                        {displayPackageId(pkg.identifier)}
+                      </button>
+                    ) : (
+                      displayPackageId(pkg.identifier)
                     )}
-                    <ProjectShareButton url={siteUrl} />
-                  </div>
+                  </Chip.Label>
+                </Chip>
+
+              </>
+            }
+            description={pkg.description || t("catalog.no_description")}
+            aside={
+              <>
+                <Button
+                  size="lg"
+                  onPress={() => {
+                    setSelectedTab("files");
+                    setTimeout(() => {
+                      tabsRef.current?.scrollIntoView({
+                        behavior: shouldDisableAnimations()
+                          ? "auto"
+                          : "smooth",
+                        block: "start",
+                      });
+                    }, 100);
+                  }}
+                  variant={"secondary"}
+                  className={
+                    "w-full font-semibold shadow-md shadow-brand-900/20 brand-primary-foreground bg-brand-500 hover:bg-brand-500"
+                  }
+                >
+                  {<LuDownload size={20} />}
+                  {t("catalog.files.install")}
+                </Button>
+                <div className="flex gap-2 justify-center">
+                  {siteUrl && (
+                    <Tooltip>
+                      <Button
+                        onPress={() => Browser.OpenURL(siteUrl)}
+                        isIconOnly
+                        aria-label={t("audit.mods.project_page")}
+                        variant={"secondary"}
+                      >
+                        <LuGlobe size={20} />
+                      </Button>
+                      <Tooltip.Content>
+                        {t("audit.mods.project_page")}
+                      </Tooltip.Content>
+                    </Tooltip>
+                  )}
+                  <ProjectShareButton url={siteUrl} />
                 </div>
-              </div>
-            </Card.Content>
-          </Card>
+
+                <InstalledPackagePanel identifier={identifier} />
+              </>
+            }
+          />
         </motion.div>
 
         <motion.div
@@ -1651,177 +1670,143 @@ const ModPackagePage: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.1 }}
         >
-          <Card className={LAYOUT.GLASS_CARD.BASE}>
-            <Card.Content className="p-6 overflow-hidden">
-              <div ref={tabsRef} className="flex w-full flex-col scroll-mt-24">
-                <Tabs
-                  selectedKey={selectedTab}
-                  onSelectionChange={(key) => setSelectedTab(key as string)}
-                  variant="secondary"
-                >
-                  <Tabs.ListContainer>
-                    <Tabs.List
-                      aria-label={t("catalog.package_details_aria_label")}
-                      className={
-                        "gap-6 w-full relative rounded-none p-0 border-b border-border mb-6"
-                      }
-                    >
-                      <Tabs.Tab
-                        key="description"
-                        id={"description"}
-                        className={
-                          "group-data-[selected]:text-brand-600 dark:group-data-[selected]:text-brand-500 font-bold"
-                        }
-                      >
-                        {t("common.details")}
-                        <Tabs.Indicator
-                          className={
-                            "w-full bg-accent h-[3px]"
-                          }
-                        />
-                      </Tabs.Tab>
-                      <Tabs.Tab
-                        key="files"
-                        id={"files"}
-                        className={
-                          "group-data-[selected]:text-brand-600 dark:group-data-[selected]:text-brand-500 font-bold"
-                        }
-                      >
-                        {t("catalog.files.tab_label")}
-                        <Tabs.Indicator
-                          className={
-                            "w-full bg-accent h-[3px]"
-                          }
-                        />
-                      </Tabs.Tab>
-                    </Tabs.List>
-                  </Tabs.ListContainer>
-
-                  <Tabs.Panel id="description">
-                    <div className="prose dark:prose-invert max-w-none min-w-0 break-words prose-pre:max-w-full prose-pre:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto">
-                      {readmeLoading ? (
-                        <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted dark:text-zinc-500">
-                          <Spinner size="lg" color={"accent"} />
-                          <p>{t("common.loading")}</p>
-                        </div>
-                      ) : readmeContent || pkg.description ? (
-                        <ReactMarkdown
-                          remarkPlugins={[remarkGfm]}
-                          rehypePlugins={[rehypeRaw, rehypeSlug, rehypeSanitize]}
-                          components={markdownComponents}
-                        >
-                          {readmeContent || pkg.description}
-                        </ReactMarkdown>
-                      ) : (
-                        <div className="flex flex-col items-center justify-center py-12 text-muted gap-3">
-                          <p>{t("catalog.no_description")}</p>
-                        </div>
-                      )}
-                    </div>
-                  </Tabs.Panel>
-
-                  <Tabs.Panel id="files">
-                    <div className="flex flex-col gap-4">
-                      {visiblePackageVariants.length > 1 ? (
-                        <div className="max-w-sm">
-                          <Select
-                            placeholder={t("catalog.files.variant_placeholder")}
-                            isDisabled={actionRunning}
-                            value={
-                              Array.from(
-                                activePackageIdentifier
-                                  ? [activePackageIdentifier]
-                                  : [],
-                              )[0] ?? null
-                            }
-                            onChange={(e) =>
-                              setSelectedVariantIdentifier(
-                                String(e || "").trim(),
-                              )
-                            }
-                          >
-                            <Label>
-                              {
-                                <div className="flex items-center gap-2">
-                                  <span>{t("catalog.files.variant_label")}</span>
-                                  <span className="text-xs font-normal text-muted dark:text-zinc-500">
-                                    {t("catalog.files.variant_hint_keep_default")}
-                                  </span>
-                                </div>
-                              }
-                            </Label>
-                            <Select.Trigger
-                              className={cn(
-                                COMPONENT_STYLES.select.trigger,
-                                "min-h-8 text-sm",
-                              )}
-                            >
-                              <Select.Value />
-                              <Select.Indicator />
-                            </Select.Trigger>
-                            <Select.Popover
-                              className={COMPONENT_STYLES.select.popoverContent}
-                            >
-                              <ListBox
-                                className={COMPONENT_STYLES.select.listbox}
-                              >
-                                {visiblePackageVariants.map((variant) => {
-                                  const label = getVariantDisplayLabel(
-                                    variant,
-                                    t("catalog.variant_default"),
-                                  );
-                                  return (
-                                    <ListBox.Item
-                                      key={variant.packageIdentifier}
-                                      id={variant.packageIdentifier}
-                                      textValue={label}
-                                    >
-                                      <Label>
-                                        <div className="flex flex-col">
-                                          <span className="text-sm">
-                                            {label}
-                                          </span>
-                                          <span className="text-xs text-muted font-mono">
-                                            {variant.key
-                                              ? variant.packageIdentifier
-                                              : String(
-                                                  pkg?.identifier || "",
-                                                ).trim()}
-                                          </span>
-                                        </div>
-                                      </Label>
-                                      <ListBox.ItemIndicator />
-                                    </ListBox.Item>
-                                  );
-                                })}
-                              </ListBox>
-                            </Select.Popover>
-                          </Select>
-                        </div>
-                      ) : null}
-                      {visiblePackageVariants.length === 0 ? (
-                        <div className="text-sm text-amber-600 dark:text-amber-400" role="status">
-                          {t("catalog.files.no_client_variant", {
-                            platform: LAUNCHER_PLATFORM,
-                          })}
-                        </div>
-                      ) : null}
-                      <ModVersionList
-                        key={activePackageIdentifier}
-                        files={filesWithGameVersionState}
-                        packageName={pkg.name}
-                        mappingReady={mappingReady}
-                        mappingAvailable={mappingAvailable}
-                        installDisabled={instanceOptions.length === 0 || actionRunning}
-                        onInstall={openInstallDialog}
-                        dependencyName={dependencyName}
+          <ResourceDetailTabs
+            ariaLabel={t("resource.details_title")}
+            selectedKey={selectedTab}
+            onSelectionChange={setSelectedTab}
+            containerRef={tabsRef}
+            contentClassName="overflow-hidden"
+            tabs={[
+              {
+                id: "description",
+                label: t("common.details"),
+                content: (
+                  <div className="prose dark:prose-invert max-w-none min-w-0 break-words prose-pre:max-w-full prose-pre:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto">
+                    {readmeLoading ? (
+                      <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted dark:text-zinc-500">
+                        <Spinner size="lg" color={"accent"} />
+                        <p>{t("common.loading")}</p>
+                      </div>
+                    ) : readmeContent || pkg.description ? (
+                      <MarkdownReadme
+                        content={readmeContent || pkg.description}
+                        repoRef={githubRepoRef}
+                        scrollContainerRef={tabsRef}
                       />
-                    </div>
-                  </Tabs.Panel>
-                </Tabs>
-              </div>
-            </Card.Content>
-          </Card>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center py-12 text-muted gap-3">
+                        <p>{t("catalog.no_description")}</p>
+                      </div>
+                    )}
+                  </div>
+
+                ),
+              },
+              {
+                id: "files",
+                label: t("catalog.files.tab_label"),
+                content: (
+                  <div className="flex flex-col gap-4">
+                    {visiblePackageVariants.length > 1 ? (
+                      <div className="max-w-sm">
+                        <Select
+                          placeholder={t("catalog.files.variant_placeholder")}
+                          isDisabled={actionRunning}
+                          value={
+                            Array.from(
+                              activePackageIdentifier
+                                ? [activePackageIdentifier]
+                                : [],
+                            )[0] ?? null
+                          }
+                          onChange={(e) =>
+                            setSelectedVariantIdentifier(
+                              String(e || "").trim(),
+                            )
+                          }
+                        >
+                          <Label>
+                            {
+                              <div className="flex items-center gap-2">
+                                <span>{t("catalog.files.variant_label")}</span>
+                                <span className="text-xs font-normal text-muted dark:text-zinc-500">
+                                  {t("catalog.files.variant_hint_keep_default")}
+                                </span>
+                              </div>
+                            }
+                          </Label>
+                          <Select.Trigger
+                            className={cn(
+                              COMPONENT_STYLES.select.trigger,
+                              "min-h-8 text-sm",
+                            )}
+                          >
+                            <Select.Value />
+                            <Select.Indicator />
+                          </Select.Trigger>
+                          <AdaptiveSelectPopover
+                            className={COMPONENT_STYLES.select.popoverContent}
+                          >
+                            <ListBox
+                              className={COMPONENT_STYLES.select.listbox}
+                            >
+                              {visiblePackageVariants.map((variant) => {
+                                const label = getVariantDisplayLabel(
+                                  variant,
+                                  t("catalog.variant_default"),
+                                );
+                                return (
+                                  <ListBox.Item
+                                    key={variant.packageIdentifier}
+                                    id={variant.packageIdentifier}
+                                    textValue={label}
+                                  >
+                                    <Label>
+                                      <div className="flex flex-col">
+                                        <span className="text-sm">
+                                          {label}
+                                        </span>
+                                        <span className="text-xs text-muted font-mono">
+                                          {variant.key
+                                            ? variant.packageIdentifier
+                                            : String(
+                                                pkg?.identifier || "",
+                                              ).trim()}
+                                        </span>
+                                      </div>
+                                    </Label>
+                                    <ListBox.ItemIndicator />
+                                  </ListBox.Item>
+                                );
+                              })}
+                            </ListBox>
+                          </AdaptiveSelectPopover>
+                        </Select>
+                      </div>
+                    ) : null}
+                    {visiblePackageVariants.length === 0 ? (
+                      <div className="text-sm text-amber-600 dark:text-amber-400" role="status">
+                        {t("catalog.files.no_client_variant", {
+                          platform: LAUNCHER_PLATFORM,
+                        })}
+                      </div>
+                    ) : null}
+                    <ModVersionList
+                      key={activePackageIdentifier}
+                      files={filesWithGameVersionState}
+                      packageName={pkg.name}
+                      mappingReady={mappingReady}
+                      mappingAvailable={mappingAvailable}
+                      installDisabled={instanceOptions.length === 0 || actionRunning}
+                      onInstall={openInstallDialog}
+                      dependencyName={dependencyName}
+                    />
+                  </div>
+
+                ),
+              },
+            ]}
+          />
         </motion.div>
       </div>
 
@@ -1898,7 +1883,7 @@ const ModPackagePage: React.FC = () => {
               <Select.Value />
               <Select.Indicator />
             </Select.Trigger>
-            <Select.Popover className={COMPONENT_STYLES.select.popoverContent}>
+            <AdaptiveSelectPopover className={COMPONENT_STYLES.select.popoverContent}>
               <ListBox className={COMPONENT_STYLES.select.listbox}>
                 {dialogInstanceOptions.map((instanceName) => (
                   <ListBox.Item
@@ -1935,7 +1920,7 @@ const ModPackagePage: React.FC = () => {
                   </ListBox.Item>
                 ))}
               </ListBox>
-            </Select.Popover>
+            </AdaptiveSelectPopover>
           </Select>
           <ModalDetails items={[
             ...(linkDialog
@@ -1956,12 +1941,15 @@ const ModPackagePage: React.FC = () => {
               {t("catalog.files.mapping_unavailable_blocked_hint")}
             </div>
           ) : null}
-          {dialogRequiresLL && !dialogLLStateLoading && !dialogLLInstalled ? (
+          {dialogRequiresLL &&
+          !dialogGameIncompatible &&
+          !dialogLLStateLoading && !dialogLLInstalled ? (
             <div className="text-xs text-amber-600 dark:text-amber-400">
               {t("catalog.files.ll_missing_redirect_hint")}
             </div>
           ) : null}
           {dialogRequiresLL &&
+          !dialogGameIncompatible &&
           !dialogLLStateLoading &&
           dialogLLInstalled &&
           !dialogInstalledLLCompatible ? (
@@ -1971,8 +1959,7 @@ const ModPackagePage: React.FC = () => {
               })}
             </div>
           ) : null}
-          {installDialogFileState?.hasLLRequirement &&
-          mappingReady &&
+          {(dialogRequiresLL ? mappingReady : dialogRequiresGame) &&
           !installDialogGameVersionCompatible ? (
             <div className="text-xs text-rose-500">
               {t("catalog.files.select_version_incompatible_hint", {
@@ -1980,6 +1967,32 @@ const ModPackagePage: React.FC = () => {
                 gameVersion:
                   installDialogInstanceGameVersion || t("contentpage.none"),
               })}
+            </div>
+          ) : null}
+          {dialogSetupTarget && !actionRunning ? (
+            <div className="flex flex-col gap-2 rounded-xl bg-surface-secondary/60 p-3">
+              <div className="text-xs text-muted dark:text-zinc-400">
+                {dialogSetupTarget.llVersion
+                  ? t("catalog.files.new_instance_hint", {
+                      version: installDialogTriggerVersion,
+                      gameVersion: dialogSetupTarget.gameVersion,
+                      llVersion: dialogSetupTarget.llVersion,
+                    })
+                  : t("catalog.files.new_instance_hint_game", {
+                      version: installDialogTriggerVersion,
+                      gameVersion: dialogSetupTarget.gameVersion,
+                    })}
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="self-start"
+                onPress={handleCreateInstanceForVersion}
+              >
+                {t("catalog.files.new_instance_button", {
+                  gameVersion: dialogSetupTarget.gameVersion,
+                })}
+              </Button>
             </div>
           ) : null}
           {actionRunning ? (

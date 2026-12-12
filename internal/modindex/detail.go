@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/liteldev/LeviLauncher/internal/pkgcore/pkgmodel"
 )
 
 // DependencyRef is a value of a detail's "dependencies" (keyed by the
@@ -39,6 +41,7 @@ func (d *Detail) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	*d = Detail(p)
+	d.foldLegacy()
 	if d.CatalogDeps != nil {
 		return nil
 	}
@@ -126,6 +129,9 @@ func orderedDeps(variants json.RawMessage) ([]depPair, error) {
 				return nil, err
 			}
 			for j, k := range keys {
+				if pkgmodel.IsVirtualDependency(k) {
+					continue
+				}
 				var r string
 				if err := json.Unmarshal(values[j], &r); err != nil {
 					return nil, err
@@ -228,6 +234,46 @@ func catalogDeps(d *Detail, pairs []depPair) map[string]string {
 		out[target] = strings.Join(list, " || ")
 	}
 	return out
+}
+
+// latestIsModpack is the catalogue index's modpack of a detail
+// (mods[].modpack): whether an entry of the latest version, of any variant,
+// side or platform, has the virtual dependency "@modpack".
+func latestIsModpack(d *Detail) bool {
+	i := latestVersionIndex(d)
+	if i < 0 {
+		return false
+	}
+	for _, entries := range d.Versions[i].Variants {
+		for _, e := range entries {
+			if e.Modpack {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// latestKinds is the catalogue index's kinds of a detail: its "kinds", the
+// known ones, each once, in Categories' order (a modpack only a modpack);
+// without any, a modpack or a mod by latestIsModpack.
+func latestKinds(d *Detail) []string {
+	kinds := []string{}
+	for _, c := range Categories {
+		if contains(d.Kinds, c) {
+			kinds = append(kinds, c)
+		}
+	}
+	if contains(kinds, CategoryModpack) {
+		return []string{CategoryModpack}
+	}
+	if len(kinds) > 0 {
+		return kinds
+	}
+	if latestIsModpack(d) {
+		return []string{CategoryModpack}
+	}
+	return []string{CategoryMod}
 }
 
 // latestDeps is the catalogue index's deps of a detail (mods[].deps): what

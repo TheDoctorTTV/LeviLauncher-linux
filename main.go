@@ -67,8 +67,8 @@ const (
 	SW_RESTORE            = 9
 	MB_OK                 = 0x00000000
 	MB_ICONERROR          = 0x00000010
-	minWindowWidth        = 960
-	minWindowHeight       = 600
+	minWindowWidth        = minLauncherWindowWidth
+	minWindowHeight       = minLauncherWindowHeight
 	defaultWindowWidth    = 1024
 	defaultWindowHeight   = 640
 )
@@ -427,7 +427,7 @@ func parseArgs() (initialURL string, autoLaunchVersion string, waitForPreviousIn
 	return initialURL, autoLaunchVersion, waitForPreviousInstance, debugMode
 }
 
-// deepLinkFromArgs returns the levilauncher:// link the launcher was started
+// deepLinkFromArgs returns the levimc:// link the launcher was started
 // with (Windows passes it as "%1"), or nil when there is none or it is not a
 // valid link; err explains a rejected one.
 func deepLinkFromArgs(args []string) (*deeplink.Request, error) {
@@ -648,7 +648,12 @@ func main() {
 
 	deepLink, deepLinkErr := deepLinkFromArgs(os.Args[1:])
 	if deepLinkErr != nil {
-		log.Printf("[startup] ignored the levilauncher:// link: %v", deepLinkErr)
+		log.Printf("[startup] ignored the levimc:// link: %v", deepLinkErr)
+	}
+	if deepLink != nil && deeplink.Default.HandOff(*deepLink) {
+		// A link of the server went to lip; the launcher has nothing to do.
+		log.Printf("[startup] handed %s to lip", deepLink)
+		return
 	}
 	if deepLink != nil {
 		// A link opens the window on the mod's page; it never starts a game.
@@ -749,6 +754,7 @@ func main() {
 			application.NewService(mc),
 			application.NewService(contentService),
 			application.NewService(modsService),
+			application.NewService(app.NewImportService(mc)),
 			application.NewService(userService),
 			application.NewService(versionService),
 			application.NewService(app.NewDiagnosticsService()),
@@ -792,6 +798,10 @@ func main() {
 			h = c.WindowHeight
 		}
 	}
+	// A size that does not fit the screen (saved on a bigger one, or the
+	// default on a small one) is shrunk to its work area.
+	areaW, areaH := primaryWorkArea(wailsApp)
+	w, h = fitSize(w, h, areaW, areaH)
 	if c.WindowWidth == 0 || c.WindowHeight == 0 {
 		_ = config.Update(func(c *config.AppConfig) {
 			c.WindowWidth = w
@@ -876,6 +886,7 @@ func main() {
 		diagnostics.MarkStartupComplete()
 		syncWindowResizeHandles()
 		deferredStartupOnce.Do(func() {
+			fitWindowToScreen(windows)
 			startup.Mark("webview navigation completed")
 			go func() {
 				startup.Mark("deferred startup started")

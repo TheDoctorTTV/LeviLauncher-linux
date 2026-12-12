@@ -27,10 +27,11 @@ var (
 	ErrPackageNotFound = errors.New("ERR_PKG_NOT_FOUND")
 )
 
-// DefaultBaseURL is the JSON of the catalogue of LeviLamina mods: version 4
-// (with the package manager's keys). levimc.org/mods/ keeps the JSON from before version 4
-// for older launchers.
-const DefaultBaseURL = "https://levimc.org/api/v4/mods/"
+// DefaultBaseURL is the JSON of the catalogue of LeviLamina mods: version 5
+// (with the package manager's keys, a tooth.json version's legacy client
+// variants folded, see legacy.go). levimc.org keeps version 4 for older
+// launchers.
+const DefaultBaseURL = "https://levimc.org/api/v5/mods/"
 
 const (
 	defaultWorkers = 8
@@ -61,30 +62,64 @@ func (c *Client) base() string {
 }
 
 func (c *Client) getJSON(ctx context.Context, url string, out any) error {
+	_, _, err := c.getJSONIfChanged(ctx, url, Validator{}, out)
+	return err
+}
+
+// Validator is what a response said to revalidate it with: its ETag and
+// Last-Modified headers.
+type Validator struct {
+	ETag         string `json:"etag,omitempty"`
+	LastModified string `json:"lastModified,omitempty"`
+}
+
+func (v Validator) empty() bool { return v.ETag == "" && v.LastModified == "" }
+
+// Validators are the validators of the catalogue's documents, by URL.
+type Validators map[string]Validator
+
+// getJSONIfChanged fetches url into out, conditionally when prev is not
+// empty (If-None-Match, If-Modified-Since): notModified reports a 304, when
+// out is left as it is. It returns the validator of the response (prev
+// again after a 304 that sends none).
+func (c *Client) getJSONIfChanged(ctx context.Context, url string, prev Validator, out any) (notModified bool, v Validator, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return err
+		return false, Validator{}, err
 	}
 	httpx.ApplyDefaultHeaders(req)
 	req.Header.Set("Cache-Control", "no-cache")
+	if prev.ETag != "" {
+		req.Header.Set("If-None-Match", prev.ETag)
+	}
+	if prev.LastModified != "" {
+		req.Header.Set("If-Modified-Since", prev.LastModified)
+	}
 	hc := c.HTTP
 	if hc == nil {
 		hc = http.DefaultClient
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return err
+		return false, Validator{}, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound {
+	v = Validator{ETag: resp.Header.Get("ETag"), LastModified: resp.Header.Get("Last-Modified")}
+	switch {
+	case resp.StatusCode == http.StatusNotModified && !prev.empty():
 		_, _ = io.Copy(io.Discard, resp.Body)
-		return fmt.Errorf("%w: %s", ErrPackageNotFound, url)
-	}
-	if resp.StatusCode != http.StatusOK {
+		if v.empty() {
+			v = prev
+		}
+		return true, v, nil
+	case resp.StatusCode == http.StatusNotFound:
 		_, _ = io.Copy(io.Discard, resp.Body)
-		return fmt.Errorf("fetch %s: status %d", url, resp.StatusCode)
+		return false, Validator{}, fmt.Errorf("%w: %s", ErrPackageNotFound, url)
+	case resp.StatusCode != http.StatusOK:
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return false, Validator{}, fmt.Errorf("fetch %s: status %d", url, resp.StatusCode)
 	}
-	return json.NewDecoder(resp.Body).Decode(out)
+	return false, v, json.NewDecoder(resp.Body).Decode(out)
 }
 
 type indexDoc struct {
@@ -98,21 +133,48 @@ type indexDoc struct {
 	} `json:"mods"`
 }
 
-// popularity maps each id of the index to its popularity among all the mods
-// of the index (PopularityScores).
-func (doc *indexDoc) popularity() map[string]float64 {
-	stars := make([]float64, len(doc.Mods))
-	downloads := make([]*float64, len(doc.Mods))
-	for i, m := range doc.Mods {
-		stars[i], downloads[i] = m.Stars, m.Downloads
+// IndexStats is what the catalogue index says of a mod's popularity: its
+// download count (0 when the index gives none) and its Rank among all the
+// mods of the index.
+type IndexStats struct {
+	Downloads float64 `json:"downloads"`
+	Rank
+}
+
+// indexStats maps the ids of the index to their IndexStats.
+type indexStats map[string]IndexStats
+
+// of is the IndexStats of id, or nil when the index does not have it.
+func (m indexStats) of(id string) *IndexStats {
+	if s, ok := m[id]; ok {
+		return &s
 	}
-	scores := PopularityScores(stars, downloads)
-	out := map[string]float64{}
-	for i, m := range doc.Mods {
-		if id := strings.TrimSpace(m.ID); id != "" {
-			if _, seen := out[id]; !seen {
-				out[id] = scores[i]
-			}
+	return nil
+}
+
+// stats maps each id of the index to its IndexStats, ranked among every
+// mod of the index that has an id (Ranks).
+func (doc *indexDoc) stats() indexStats {
+	var ids []string
+	var stars, downloads []float64
+	for _, m := range doc.Mods {
+		id := strings.TrimSpace(m.ID)
+		if id == "" {
+			continue
+		}
+		var d float64
+		if m.Downloads != nil {
+			d = *m.Downloads
+		}
+		ids = append(ids, id)
+		stars = append(stars, m.Stars)
+		downloads = append(downloads, d)
+	}
+	ranks := Ranks(stars, downloads)
+	out := indexStats{}
+	for i, id := range ids {
+		if _, seen := out[id]; !seen {
+			out[id] = IndexStats{Downloads: downloads[i], Rank: ranks[i]}
 		}
 	}
 	return out
@@ -165,6 +227,43 @@ func installableIdentifiers(doc *indexDoc, side, platform string) []string {
 // previous when given); the fetch fails only when every detail failed. It
 // times out with ErrIndexTimeout.
 func (c *Client) FetchDetails(ctx context.Context, previous map[string]*Detail) ([]*Detail, error) {
+	r, err := c.Revalidate(ctx, Snapshot{Details: previous})
+	if err != nil {
+		return nil, err
+	}
+	return r.List, nil
+}
+
+// Snapshot is a catalogue fetched before: its details by id, the index
+// document and the validators of its documents, for Revalidate.
+type Snapshot struct {
+	Details    map[string]*Detail
+	Index      *indexDoc
+	Validators Validators
+}
+
+// Revalidated is the catalogue Revalidate fetched: the details in the
+// index's order, and the snapshot to revalidate it with next time.
+type Revalidated struct {
+	List []*Detail
+	Snapshot
+}
+
+// Revalidate is FetchDetails asking again only for what changed: each
+// document of prev that has a validator is fetched conditionally, and one
+// the server says is not modified (304) is taken from prev.
+func (c *Client) Revalidate(ctx context.Context, prev Snapshot) (Revalidated, error) {
+	previous := prev.Details
+	validators := Validators{}
+	var vmu sync.Mutex
+	setValidator := func(url string, v Validator) {
+		if v.empty() {
+			return
+		}
+		vmu.Lock()
+		validators[url] = v
+		vmu.Unlock()
+	}
 	timeout := c.Timeout
 	if timeout <= 0 {
 		timeout = DefaultTimeout
@@ -181,12 +280,22 @@ func (c *Client) FetchDetails(ctx context.Context, previous map[string]*Detail) 
 		return fmt.Errorf("%w: %v", ErrIndexUnavailable, err)
 	}
 	var doc indexDoc
-	if err := c.getJSON(ctx2, strings.TrimRight(c.base(), "/")+"/index.json", &doc); err != nil {
-		return nil, wrap(err)
+	indexURL := strings.TrimRight(c.base(), "/") + "/index.json"
+	indexPrev := Validator{}
+	if prev.Index != nil {
+		indexPrev = prev.Validators[indexURL]
 	}
+	notModified, v, err := c.getJSONIfChanged(ctx2, indexURL, indexPrev, &doc)
+	if err != nil {
+		return Revalidated{}, wrap(err)
+	}
+	if notModified {
+		doc = *prev.Index
+	}
+	setValidator(indexURL, v)
 	ids := installableIdentifiers(&doc, TargetSide, TargetPlatform)
 	descriptions := doc.descriptions()
-	popularity := doc.popularity()
+	stats := doc.stats()
 	workers := c.Workers
 	if workers <= 0 {
 		workers = defaultWorkers
@@ -212,18 +321,29 @@ func (c *Client) FetchDetails(ctx context.Context, previous map[string]*Detail) 
 				i, id := next, ids[next]
 				next++
 				mu.Unlock()
-				d, err := c.fetchDetail(ctx2, id)
+				var detailPrev Validator
+				if previous[id] != nil {
+					detailPrev = prev.Validators[DetailURL(c.base(), id)]
+				}
+				d, notModified, v, err := c.fetchDetailIfChanged(ctx2, id, detailPrev)
+				if err == nil && notModified {
+					cp := *previous[id]
+					d = &cp
+				}
+				if err == nil {
+					setValidator(DetailURL(c.base(), id), v)
+				}
 				mu.Lock()
 				switch {
 				case err == nil:
 					d.CatalogDescription = descriptions[id]
-					d.CatalogPopularity = popularity[id]
+					d.CatalogStats = stats.of(id)
 					slots[i] = d
 					fetched++
 				case previous[id] != nil:
 					cp := *previous[id]
 					cp.CatalogDescription = descriptions[id]
-					cp.CatalogPopularity = popularity[id]
+					cp.CatalogStats = stats.of(id)
 					slots[i] = &cp
 				}
 				mu.Unlock()
@@ -232,35 +352,48 @@ func (c *Client) FetchDetails(ctx context.Context, previous map[string]*Detail) 
 	}
 	wg.Wait()
 	if ctx2.Err() != nil {
-		return nil, wrap(ctx2.Err())
+		return Revalidated{}, wrap(ctx2.Err())
 	}
 	if len(ids) > 0 && fetched == 0 {
-		return nil, wrap(errors.New("failed to fetch the package details"))
+		return Revalidated{}, wrap(errors.New("failed to fetch the package details"))
 	}
 	out := make([]*Detail, 0, len(slots))
+	byID := make(map[string]*Detail, len(slots))
 	for _, d := range slots {
 		if d != nil {
 			out = append(out, d)
+			byID[d.ID] = d
 		}
 	}
-	return out, nil
+	return Revalidated{List: out, Snapshot: Snapshot{Details: byID, Index: &doc, Validators: validators}}, nil
 }
 
 func (c *Client) fetchDetail(ctx context.Context, identifier string) (*Detail, error) {
+	d, _, _, err := c.fetchDetailIfChanged(ctx, identifier, Validator{})
+	return d, err
+}
+
+// fetchDetailIfChanged fetches a detail, conditionally with prev: a 304
+// returns notModified and no detail.
+func (c *Client) fetchDetailIfChanged(ctx context.Context, identifier string, prev Validator) (*Detail, bool, Validator, error) {
 	u := DetailURL(c.base(), identifier)
 	if u == "" {
-		return nil, ErrPackageNotFound
+		return nil, false, Validator{}, ErrPackageNotFound
 	}
 	var d Detail
-	if err := c.getJSON(ctx, u, &d); err != nil {
-		return nil, err
+	notModified, v, err := c.getJSONIfChanged(ctx, u, prev, &d)
+	if err != nil {
+		return nil, false, Validator{}, err
+	}
+	if notModified {
+		return nil, true, v, nil
 	}
 	// A document without "id" is not a detail of this shape (the catalogue
 	// before version 4 had "tooth").
 	if strings.TrimSpace(d.ID) == "" {
-		return nil, fmt.Errorf("%w: %s has no package id", ErrPackageNotFound, u)
+		return nil, false, Validator{}, fmt.Errorf("%w: %s has no package id", ErrPackageNotFound, u)
 	}
-	return &d, nil
+	return &d, false, v, nil
 }
 
 // FetchDetail fetches one package's detail directly. A missing package is
@@ -280,6 +413,21 @@ func (c *Client) FetchDetail(ctx context.Context, identifier string) (*Detail, e
 	return nil, fmt.Errorf("%w: %v", ErrIndexUnavailable, err)
 }
 
+// FetchIndexStats fetches the catalogue index and gives each mod's
+// downloads and rank among all its mods (IndexStats), by id.
+func (c *Client) FetchIndexStats(ctx context.Context) (map[string]IndexStats, error) {
+	ctx2, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	var doc indexDoc
+	if err := c.getJSON(ctx2, strings.TrimRight(c.base(), "/")+"/index.json", &doc); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("%w: %v", ErrIndexUnavailable, err)
+	}
+	return doc.stats(), nil
+}
+
 // Cache keeps the fetched catalogue on disk so that commands do not fetch
 // every package each time (a full fetch takes many seconds). The details
 // keep the index's order. A cache of another shape (from before version 4)
@@ -292,23 +440,39 @@ type Cache struct {
 type cacheDoc struct {
 	FetchedAt time.Time `json:"fetchedAt"`
 	Details   []*Detail `json:"details"`
+	// Index and Validators let Source revalidate the copy (Revalidate);
+	// absent in a cache written before they were kept.
+	Index      *indexDoc  `json:"index,omitempty"`
+	Validators Validators `json:"validators,omitempty"`
 }
 
 // Load returns the cached details and when they were fetched.
 func (c Cache) Load() ([]*Detail, time.Time, error) {
-	b, err := os.ReadFile(c.Path)
+	doc, err := c.load()
 	if err != nil {
-		return nil, time.Time{}, err
-	}
-	var doc cacheDoc
-	if err := json.Unmarshal(b, &doc); err != nil {
 		return nil, time.Time{}, err
 	}
 	return doc.Details, doc.FetchedAt, nil
 }
 
+func (c Cache) load() (*cacheDoc, error) {
+	b, err := os.ReadFile(c.Path)
+	if err != nil {
+		return nil, err
+	}
+	var doc cacheDoc
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return nil, err
+	}
+	return &doc, nil
+}
+
 // Save writes details (without READMEs) to the cache.
 func (c Cache) Save(details []*Detail, at time.Time) error {
+	return c.save(details, at, nil, nil)
+}
+
+func (c Cache) save(details []*Detail, at time.Time, index *indexDoc, validators Validators) error {
 	slim := make([]*Detail, 0, len(details))
 	for _, d := range details {
 		if d == nil {
@@ -318,7 +482,7 @@ func (c Cache) Save(details []*Detail, at time.Time) error {
 		cp.Readmes = nil
 		slim = append(slim, &cp)
 	}
-	b, err := json.Marshal(cacheDoc{FetchedAt: at, Details: slim})
+	b, err := json.Marshal(cacheDoc{FetchedAt: at, Details: slim, Index: index, Validators: validators})
 	if err != nil {
 		return err
 	}
@@ -328,11 +492,19 @@ func (c Cache) Save(details []*Detail, at time.Time) error {
 	return fsx.WriteFileAtomic(c.Path, b, 0o644)
 }
 
-// Source loads the catalogue from the cache while it is fresh, otherwise
-// from the network (refreshing the cache).
+// DefaultMaxAge is how long a fetched catalogue is used without asking the
+// server again; after it, Source revalidates the copy (ETag/Last-Modified).
+const DefaultMaxAge = 10 * time.Minute
+
+// Source loads the catalogue from the cache while it is fresh (MaxAge),
+// otherwise revalidates it with the network, refreshing the cache: only the
+// documents the server says changed are downloaded again. When the network
+// fails, the cached copy is used, however old.
 type Source struct {
 	Client *Client
 	Cache  *Cache
+	// MaxAge is how long the cached copy is fresh; 0 is DefaultMaxAge, a
+	// negative value never fresh.
 	MaxAge time.Duration
 	Now    func() time.Time
 }
@@ -344,39 +516,50 @@ func (s *Source) now() time.Time {
 	return time.Now()
 }
 
+func (s *Source) maxAge() time.Duration {
+	if s.MaxAge == 0 {
+		return DefaultMaxAge
+	}
+	return s.MaxAge
+}
+
 // Load returns the catalogue. With refresh, or when the cache is older
-// than MaxAge, it is fetched again; when that fails and a cached copy
-// exists, the cached copy is returned with stale set.
+// than MaxAge, it is revalidated; when that fails and a cached copy exists,
+// the cached copy is returned with stale set.
 func (s *Source) Load(ctx context.Context, refresh bool) (idx *Index, fetchedAt time.Time, stale bool, err error) {
-	var cached []*Detail
+	var cached *cacheDoc
 	if s.Cache != nil {
-		if d, at, e := s.Cache.Load(); e == nil {
-			cached, fetchedAt = d, at
-			if !refresh && s.MaxAge > 0 && s.now().Sub(at) < s.MaxAge && at.Before(s.now().Add(time.Minute)) {
-				return Build(d), at, false, nil
+		if doc, e := s.Cache.load(); e == nil {
+			cached, fetchedAt = doc, doc.FetchedAt
+			at, maxAge := doc.FetchedAt, s.maxAge()
+			if !refresh && maxAge > 0 && s.now().Sub(at) < maxAge && at.Before(s.now().Add(time.Minute)) {
+				return Build(doc.Details), at, false, nil
 			}
 		}
 	}
-	prev := map[string]*Detail{}
-	for _, d := range cached {
-		if d != nil {
-			prev[d.ID] = d
+	prev := Snapshot{Details: map[string]*Detail{}}
+	if cached != nil {
+		for _, d := range cached.Details {
+			if d != nil {
+				prev.Details[d.ID] = d
+			}
 		}
+		prev.Index, prev.Validators = cached.Index, cached.Validators
 	}
 	client := s.Client
 	if client == nil {
 		client = NewClient()
 	}
-	details, ferr := client.FetchDetails(ctx, prev)
+	r, ferr := client.Revalidate(ctx, prev)
 	if ferr != nil {
-		if ctx.Err() == nil && len(cached) > 0 {
-			return Build(cached), fetchedAt, true, ferr
+		if ctx.Err() == nil && cached != nil && len(cached.Details) > 0 {
+			return Build(cached.Details), fetchedAt, true, ferr
 		}
 		return nil, time.Time{}, false, ferr
 	}
 	at := s.now()
 	if s.Cache != nil {
-		_ = s.Cache.Save(details, at)
+		_ = s.Cache.save(r.List, at, r.Index, r.Validators)
 	}
-	return Build(details), at, false, nil
+	return Build(r.List), at, false, nil
 }

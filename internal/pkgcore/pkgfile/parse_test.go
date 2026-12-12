@@ -394,6 +394,21 @@ func TestParseDependencies(t *testing.T) {
 	assertInvalid(t, withMembers(`"deps":["example.com/a"]`), `$.variants[""][0].deps`)
 }
 
+func TestParseVirtualDependencies(t *testing.T) {
+	e := singleEntry(t, withMembers(`"deps":{"@modpack":"*","example.com/a":"^1.0.0"}`))
+	if !e.Modpack || !reflect.DeepEqual(e.Deps, []pkgmodel.Dep{{Key: "example.com/a", Range: "^1.0.0"}}) {
+		t.Errorf("modpack %v, deps %+v", e.Modpack, e.Deps)
+	}
+	if e := singleEntry(t, withMembers(`"deps":{"example.com/a":"*"}`)); e.Modpack {
+		t.Error("an entry without @modpack is no modpack")
+	}
+	for _, c := range []struct{ key, value string }{
+		{"@modpack", "^1.0.0"}, {"@modpack", ""}, {"@Modpack", "*"}, {"@foo", "*"}, {"@", "*"},
+	} {
+		assertInvalid(t, withMembers(`"deps":{"`+c.key+`":"`+c.value+`"}`), `$.variants[""][0].deps["`+c.key+`"]`)
+	}
+}
+
 func TestParseAssets(t *testing.T) {
 	for _, c := range []struct{ asset, member, reason string }{
 		{`{"type":"tar","urls":["https://a.example/x.tar"]}`, ".type", `must be "self", "zip", "mcmod", "mcpack", "mcaddon" or "mcworld"`},
@@ -445,8 +460,15 @@ func TestParseAssets(t *testing.T) {
 	}
 	fe := assertInvalid(t, withMembers(`"assets":[{"type":"mcmod","urls":["https://a/a.mcmod"]},`+
 		`{"type":"zip","urls":["https://a/b.zip"]},{"type":"mcmod","urls":["https://a/c.mcmod"]}]`), `$.variants[""][0].assets`)
-	if fe.Message != `Invalid package file at $.variants[""][0].assets: has more than one asset of type "mcmod".` {
+	if fe.Message != `Invalid package file at $.variants[""][0].assets: has more than one asset of type "mcmod",`+
+		` which only the entry of a modpack ("@modpack") may have.` {
 		t.Errorf("%q", fe.Message)
+	}
+	// The entry of a modpack may have any number of mods.
+	e = singleEntry(t, withMembers(`"deps":{"@modpack":"*"},"assets":[{"type":"mcmod","src":"a.mcmod"},`+
+		`{"type":"zip","urls":["https://a/b.zip"]},{"type":"mcmod","src":"c.mcmod"}]`))
+	if !reflect.DeepEqual(e.McmodAssets(), []int{0, 2}) || e.McmodAsset() != 0 {
+		t.Errorf("modpack mcmod assets %v", e.McmodAssets())
 	}
 	d := mustParse(t, setRoot("variants", `{"":[{"side":"server","platform":"win-x64","assets":[`+
 		`{"type":"mcmod","urls":["https://a/s.mcmod"]}]},{"side":"client","platform":"win-x64","assets":[`+
@@ -673,5 +695,117 @@ func TestParseBedrockContentAssetsSeveralTimes(t *testing.T) {
 	}
 	if e.Assets[3].URLs[0] != "https://a.example/d.mcworld" {
 		t.Errorf("urls: %v", e.Assets[3].URLs)
+	}
+}
+
+func TestParseEmbeddedAssets(t *testing.T) {
+	e := singleEntry(t, withMembers(`"assets":[`+
+		`{"type":"mcworld","src":"content/worlds/My World.mcworld"},`+
+		`{"type":"mcmod","src":"mods/m.mcmod"}]`))
+	if a := e.Assets[0]; a.Src != "content/worlds/My World.mcworld" || len(a.URLs) != 0 || !a.Embedded() {
+		t.Errorf("asset 0: %+v", a)
+	}
+	if e.McmodAsset() != 1 {
+		t.Errorf("mcmod asset %d", e.McmodAsset())
+	}
+	for _, c := range []struct{ asset, member, reason string }{
+		{`{"type":"mcpack","src":"a.mcpack","urls":["https://a.example/a.mcpack"]}`, ".src",
+			`is not allowed together with "urls"`},
+		{`{"type":"mcpack","src":"packs/"}`, ".src", `'packs/' must name a file of the archive of the package`},
+		{`{"type":"mcpack","src":"packs/*.mcpack"}`, ".src", `'packs/*.mcpack' must name a file of the archive of the package`},
+		{`{"type":"mcpack","src":"../a.mcpack"}`, ".src", `'../a.mcpack' must not contain a '..' segment`},
+		{`{"type":"mcpack","src":""}`, ".src", `'' must name a file of the archive of the package`},
+	} {
+		fe := assertInvalid(t, withMembers(`"assets":[`+c.asset+`]`), `$.variants[""][0].assets[0]`+c.member)
+		want := `Invalid package file at $.variants[""][0].assets[0]` + c.member + ": " + c.reason + "."
+		if fe.Message != want {
+			t.Errorf("%s: %q, want %q", c.asset, fe.Message, want)
+		}
+	}
+}
+
+func TestParseGameDependency(t *testing.T) {
+	d, err := ParseTOML([]byte(`format = 4
+id = "example.com/pack"
+version = "1.0.0"
+[[variants.""]]
+side = "server"
+platform = "win-x64"
+[variants."".deps]
+"github.com/LiteLDev/bds" = "1.21.130"
+"github.com/LiteLDev/LeviLamina" = "1.7.0"
+[[variants.""]]
+side = "client"
+platform = "win-x64"
+[variants."".deps]
+"@modpack" = "*"
+"github.com/liteldev/MINECRAFT" = "1.21.130"
+"github.com/LiteLDev/LeviLamina#client" = "1.7.0"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := d.SelectEntry("", pkgmodel.SideClient, "win-x64")
+	if client == nil || client.Game != "1.21.130" || !client.Modpack ||
+		!reflect.DeepEqual(client.Deps, []pkgmodel.Dep{{Key: "github.com/LiteLDev/LeviLamina#client", Range: "1.7.0"}}) {
+		t.Fatalf("client entry %+v", client)
+	}
+	// The server is virtual too: the game dependency of a server entry.
+	server := d.SelectEntry("", pkgmodel.SideServer, "win-x64")
+	if server == nil || server.Game != "1.21.130" || len(server.Deps) != 1 {
+		t.Fatalf("server entry %+v", server)
+	}
+
+	// A variant of the Minecraft client is no game dependency.
+	d, err = ParseTOML([]byte("format = 4\nid = \"example.com/p\"\nversion = \"1.0.0\"\n[[variants.\"\"]]\nside = \"client\"\n" +
+		"platform = \"win-x64\"\n[variants.\"\".deps]\n\"github.com/LiteLDev/minecraft#x\" = \"*\"\n"))
+	if err != nil || d.SelectEntry("", "client", "win-x64").Game != "" {
+		t.Fatalf("variant: %v %+v", err, d)
+	}
+
+	_, err = ParseTOML([]byte("format = 4\nid = \"example.com/p\"\nversion = \"1.0.0\"\n[[variants.\"\"]]\nside = \"client\"\n" +
+		"platform = \"win-x64\"\n[variants.\"\".deps]\n\"github.com/LiteLDev/minecraft\" = \"*\"\n\"github.com/liteldev/minecraft\" = \"*\"\n"))
+	if err == nil || !strings.Contains(err.Error(), "game dependency") {
+		t.Fatalf("twice: %v", err)
+	}
+}
+
+func TestParseBareDependencyKeys(t *testing.T) {
+	// A name without a path prefix is github.com/LiteLDev/<name>.
+	d, err := ParseTOML([]byte(`format = 4
+id = "example.com/pack"
+version = "1.0.0"
+[[variants.""]]
+side = "server"
+platform = "win-x64"
+[variants."".deps]
+bds = "1.21.130"
+LeviLamina = "1.7.0"
+[[variants.""]]
+side = "client"
+platform = "win-x64"
+[variants."".deps]
+"@modpack" = "*"
+minecraft = "1.21.130"
+"LeviLamina#client" = "1.7.0"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := d.SelectEntry("", pkgmodel.SideServer, "win-x64")
+	if server.Game != "1.21.130" ||
+		!reflect.DeepEqual(server.Deps, []pkgmodel.Dep{{Key: "github.com/LiteLDev/LeviLamina", Range: "1.7.0"}}) {
+		t.Fatalf("server entry %+v", server)
+	}
+	client := d.SelectEntry("", pkgmodel.SideClient, "win-x64")
+	if client.Game != "1.21.130" ||
+		!reflect.DeepEqual(client.Deps, []pkgmodel.Dep{{Key: "github.com/LiteLDev/LeviLamina#client", Range: "1.7.0"}}) {
+		t.Fatalf("client entry %+v", client)
+	}
+	// A bare name and its full name are the same dependency.
+	_, err = ParseTOML([]byte("format = 4\nid = \"example.com/p\"\nversion = \"1.0.0\"\n[[variants.\"\"]]\nside = \"client\"\n" +
+		"platform = \"win-x64\"\n[variants.\"\".deps]\nLeviLamina = \"*\"\n\"github.com/LiteLDev/LeviLamina\" = \"*\"\n"))
+	if err == nil || !strings.Contains(err.Error(), "more than once") {
+		t.Fatalf("twice: %v", err)
 	}
 }

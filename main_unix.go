@@ -41,8 +41,8 @@ import (
 var assets embed.FS
 
 const (
-	unixMinWindowWidth      = 960
-	unixMinWindowHeight     = 600
+	unixMinWindowWidth      = minLauncherWindowWidth
+	unixMinWindowHeight     = minLauncherWindowHeight
 	unixDefaultWindowWidth  = 1180
 	unixDefaultWindowHeight = 780
 	unixStartupLogsKept     = 5
@@ -260,7 +260,7 @@ func resolveUnixWindowSize(cfg config.AppConfig) (width, height int, persistInit
 func handleUnixSecondInstanceArgs(args []string, deliverLink func(string) error, launchVersion func(string), focus func()) {
 	if raw, ok := deeplink.FromArgs(args); ok {
 		if err := deliverLink(raw); err != nil {
-			log.Printf("Ignored second-instance levilauncher:// link: %v", err)
+			log.Printf("Ignored second-instance levimc:// link: %v", err)
 		}
 		focus()
 		return
@@ -312,7 +312,12 @@ func main() {
 
 	deepLink, deepLinkErr := unixDeepLinkFromArgs(os.Args[1:])
 	if deepLinkErr != nil {
-		log.Printf("[startup] ignored the levilauncher:// link: %v", deepLinkErr)
+		log.Printf("[startup] ignored the levimc:// link: %v", deepLinkErr)
+	}
+	if deepLink != nil && deeplink.Default.HandOff(*deepLink) {
+		// A link of the server went to lip; the launcher has nothing to do.
+		log.Printf("[startup] handed %s to lip", deepLink)
+		return
 	}
 	if deepLink != nil {
 		autoLaunchVersion = ""
@@ -382,6 +387,7 @@ func main() {
 			application.NewService(mc),
 			application.NewService(app.NewContentService(mc)),
 			application.NewService(app.NewModsService(mc)),
+			application.NewService(app.NewImportService(mc)),
 			application.NewService(user),
 			application.NewService(versions),
 			application.NewService(app.NewDiagnosticsService()),
@@ -422,12 +428,13 @@ func main() {
 		},
 	})
 
-	// macOS hands levilauncher:// links (CFBundleURLTypes in the Info.plist
+	// macOS hands levimc:// links (CFBundleURLTypes in the Info.plist
 	// that build/native/macos.py writes) to the running app as an Apple Event,
-	// also when the link started it. The link only opens the mod's page.
+	// also when the link started it. The link only opens the mod's page; one
+	// of the server goes to lip (deeplink.Inbox.Deliver).
 	a.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(event *application.ApplicationEvent) {
 		if _, err := deeplink.Default.DeliverRaw(event.Context().URL()); err != nil {
-			log.Printf("Ignored levilauncher:// link: %v", err)
+			log.Printf("Ignored levimc:// link: %v", err)
 			return
 		}
 		go launch.RestoreLauncherWindow()
@@ -445,6 +452,9 @@ func main() {
 	mc.RecordLauncherStart()
 
 	winW, winH, persistInitial := resolveUnixWindowSize(c)
+	// A size that does not fit the screen is shrunk to its work area.
+	areaW, areaH := primaryWorkArea(a)
+	winW, winH = fitSize(winW, winH, areaW, areaH)
 	if persistInitial {
 		_ = config.Update(func(c *config.AppConfig) {
 			c.WindowWidth = winW
@@ -494,6 +504,7 @@ func main() {
 					sysinfo.LogWebKitRenderer()
 				}()
 			}
+			fitWindowToScreen(w)
 			go func() {
 				var wg sync.WaitGroup
 

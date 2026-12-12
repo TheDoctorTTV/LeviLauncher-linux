@@ -53,6 +53,7 @@ import { Clipboard } from "@wailsio/runtime";
 import { normalizeVersionChannel, versionStatusKey, type PackageType, type VersionChannel } from "@/utils/packageType";
 import { usesWine } from "@/utils/platform";
 
+import { AdaptiveDropdownPopover } from "@/components/AdaptivePopover";
 type ItemType = VersionChannel;
 
 type VersionItem = {
@@ -516,8 +517,10 @@ export const DownloadPage: React.FC = () => {
 
   return (
     <>
+      {/* On short windows the page scrolls and the table keeps room for a
+          few rows (its rows per page follow its height). */}
       <PageContainer
-        className="relative h-dvh min-h-0 overflow-hidden"
+        className="relative h-dvh min-h-0 overflow-hidden [@media(max-height:560px)]:overflow-y-auto [@media(max-height:560px)]:[&>*]:shrink-0"
         animate={false}
       >
         <motion.div
@@ -622,7 +625,7 @@ export const DownloadPage: React.FC = () => {
                       <Button variant="secondary" className="rounded-full" aria-label={t("uwp.package_type")} isDisabled={versionsLoading}>
                         {packageFilter === "all" ? t("downloadpage.topcontent.types_all") : packageFilter.toUpperCase()}
                       </Button>
-                      <Dropdown.Popover className={COMPONENT_STYLES.dropdown.content}>
+                      <AdaptiveDropdownPopover className={COMPONENT_STYLES.dropdown.content}>
                         <Dropdown.Menu selectionMode="single" disallowEmptySelection selectedKeys={[packageFilter]}
                           onSelectionChange={(keys) => {
                             if (versionsLoading) return;
@@ -637,7 +640,7 @@ export const DownloadPage: React.FC = () => {
                           <Dropdown.Item id="gdk" textValue="GDK"><Label>GDK</Label><Dropdown.ItemIndicator /></Dropdown.Item>
                           <Dropdown.Item id="uwp" textValue="UWP"><Label>UWP</Label><Dropdown.ItemIndicator /></Dropdown.Item>
                         </Dropdown.Menu>
-                      </Dropdown.Popover>
+                      </AdaptiveDropdownPopover>
                     </Dropdown>
                   )}
                   <Dropdown>
@@ -650,7 +653,7 @@ export const DownloadPage: React.FC = () => {
                     >
                       {t("downloadpage.topcontent.types")}
                     </Button>
-                    <Dropdown.Popover
+                    <AdaptiveDropdownPopover
                       className={COMPONENT_STYLES.dropdown.content}
                     >
                       <Dropdown.Menu
@@ -706,7 +709,7 @@ export const DownloadPage: React.FC = () => {
                           <Dropdown.ItemIndicator />
                         </Dropdown.Item>
                       </Dropdown.Menu>
-                    </Dropdown.Popover>
+                    </AdaptiveDropdownPopover>
                   </Dropdown>
                   <Dropdown>
                     <Button
@@ -718,7 +721,7 @@ export const DownloadPage: React.FC = () => {
                     >
                       {t("downloadpage.topcontent.status")}
                     </Button>
-                    <Dropdown.Popover
+                    <AdaptiveDropdownPopover
                       className={COMPONENT_STYLES.dropdown.content}
                     >
                       <Dropdown.Menu
@@ -768,7 +771,7 @@ export const DownloadPage: React.FC = () => {
                           <Dropdown.ItemIndicator />
                         </Dropdown.Item>
                       </Dropdown.Menu>
-                    </Dropdown.Popover>
+                    </AdaptiveDropdownPopover>
                   </Dropdown>
                   <Dropdown>
                     <Button
@@ -780,7 +783,7 @@ export const DownloadPage: React.FC = () => {
                     >
                       {t("downloadpage.topcontent.loader")}
                     </Button>
-                    <Dropdown.Popover
+                    <AdaptiveDropdownPopover
                       className={COMPONENT_STYLES.dropdown.content}
                     >
                       <Dropdown.Menu
@@ -812,7 +815,7 @@ export const DownloadPage: React.FC = () => {
                           <Dropdown.ItemIndicator />
                         </Dropdown.Item>
                       </Dropdown.Menu>
-                    </Dropdown.Popover>
+                    </AdaptiveDropdownPopover>
                   </Dropdown>
 
                   <div className="h-6 w-px bg-surface-quaternary mx-1" />
@@ -862,10 +865,10 @@ export const DownloadPage: React.FC = () => {
           initial="hidden"
           animate="visible"
           variants={cardVariants}
-          className="flex-1 min-h-0 flex flex-col"
+          className="flex-1 min-h-0 flex flex-col [@media(max-height:560px)]:flex-none"
         >
-          <Card className={cn("flex-1 min-h-0 gap-0 p-0 overflow-hidden", LAYOUT.GLASS_CARD.BASE)}>
-            <Card.Content className="p-0 flex flex-1 min-h-0 flex-col overflow-hidden relative">
+          <Card className={cn("flex-1 min-h-0 gap-0 p-0 overflow-hidden [@media(max-height:560px)]:flex-none", LAYOUT.GLASS_CARD.BASE)}>
+            <Card.Content className="p-0 flex flex-1 min-h-0 flex-col overflow-hidden relative [@media(max-height:560px)]:flex-none">
               {versionsError && items.length > 0 && (
                 <div role="alert" className="flex shrink-0 flex-wrap items-center justify-between gap-3 p-3 text-sm bg-warning/10 text-foreground">
                   <span className="min-w-0 flex-1">{t("audit.primary.download.stale")}</span>
@@ -878,7 +881,7 @@ export const DownloadPage: React.FC = () => {
               <LicenseBanner />
               <Table
                 ref={tableAreaRef}
-                className="flex-1 min-h-0 overflow-hidden"
+                className="flex-1 min-h-0 overflow-hidden [@media(max-height:560px)]:min-h-[13rem]"
                 variant="secondary"
               >
                 <Table.ScrollContainer className="h-full overflow-hidden">
@@ -1128,7 +1131,7 @@ export const DownloadPage: React.FC = () => {
                                     >
                                       <FaChevronDown size={12} />
                                     </Button>
-                                    <Dropdown.Popover
+                                    <AdaptiveDropdownPopover
                                       className={
                                         COMPONENT_STYLES.dropdown.content
                                       }
@@ -1184,7 +1187,7 @@ export const DownloadPage: React.FC = () => {
                                           <Dropdown.ItemIndicator />
                                         </Dropdown.Item>
                                       </Dropdown.Menu>
-                                    </Dropdown.Popover>
+                                    </AdaptiveDropdownPopover>
                                   </Dropdown>
                                 </ButtonGroup>
                               ) : (

@@ -84,6 +84,30 @@ test("the launcher lists only what has an installable variant (as Go and LeviLau
   assert.equal(pkg.hasLauncherVariant(split, "client", "android-arm64"), true);
 });
 
+test("a modpack is marked by the virtual dependency @modpack, which names no package", () => {
+  const modpack = pkg.parseCatalogModDetail({
+    ...readJSON("github.com/LiteLDev/Arke/index.json"),
+    versions: [
+      {
+        version: "2.0.0",
+        variants: {
+          "": [{
+            side: "client", platform: "win-x64",
+            deps: { "@modpack": "*", "github.com/LiteLDev/LeviLamina": "1.2.*", "github.com/a/b": "^1.0.0" },
+          }],
+        },
+      },
+      { version: "1.0.0", variants: { "": [{ side: "client", platform: "win-x64", deps: {} }] } },
+    ],
+  });
+  assert.ok(modpack);
+  const files = pkg.variantFiles(modpack, "", "client", "win-x64");
+  assert.deepEqual(plain(files.map((f) => f.modpack)), [true, false]);
+  assert.deepEqual(plain(files[0].otherDeps), { "github.com/a/b": "^1.0.0" });
+  assert.equal("@modpack" in files[0].deps, false);
+  assert.deepEqual(plain(pkg.parseModCatalog({ mods: [{ id: "github.com/a/pack", deps: { "@modpack": "*" } }] })[0].deps), {});
+});
+
 test("facet options", () => {
   const options = pkg.facetOptions(entries);
   assert.deepEqual(plain(options.tags.slice(0, 20)), [
@@ -203,20 +227,21 @@ test("licenses", () => {
 });
 
 test("variant choice (A2) on the fixture details", () => {
+  // the fixture is a tooth.json's (version 4 of the catalogue): "client" is folded into ""
   const arke = detail("github.com/LiteLDev/Arke");
-  assert.equal(pkg.preferredVariant(arke.versions[0].variants, "client", "win-x64"), "client");
+  assert.equal(pkg.preferredVariant(arke.versions[0].variants, "client", "win-x64"), "");
   assert.equal(pkg.preferredVariant(arke.versions[0].variants, "server"), undefined);
-  assert.equal(arke.latest.variant, "client");
+  assert.equal(arke.latest.variant, "");
 
   const lse = detail("github.com/LiteLDev/LegacyScriptEngine");
   const latest = lse.versions[0].variants;
-  assert.deepEqual(plain(pkg.qualifyingVariants(latest, "client", "win-x64")), ["client", "client_lua", "client_nodejs", "client_python", "client_quickjs"]);
+  assert.deepEqual(plain(pkg.qualifyingVariants(latest, "client", "win-x64")), ["", "lua", "nodejs", "python", "quickjs"]);
   assert.equal(pkg.preferredVariant(latest, "server"), "", "the site's latest.variant");
   assert.equal(lse.latest.variant, "");
   assert.equal(pkg.preferredVariant(latest, "client", "android-arm64"), undefined);
   assert.deepEqual(plain(pkg.selfVariantAliases(lse)), ["client_lua", "client_quickjs", "lua", "quickjs"]);
 
-  const files = pkg.variantFiles(lse, "client", "client", "win-x64");
+  const files = pkg.variantFiles(lse, "", "client", "win-x64");
   assert.equal(files[0].version, "0.23.1");
   assert.deepEqual(plain(files[0].llRanges), ["26.60.*"]);
   assert.ok(!Object.keys(files[0].otherDeps).some(pkg.isLeviLaminaKey));
@@ -238,8 +263,163 @@ test("game versions", () => {
   assert.ok(pkg.compareGameVersions("1.0.0-beta", "1.0.0") < 0);
 });
 
-test("popularity is the site's, and the Go client's", () => {
-  // The same values as internal/modindex.PopularityScores gives.
-  assert.deepEqual(plain(pkg.popularityScores([0, 10, 100, 3], [1000, undefined, 10, 50])), [0.043, 0.177, 0.209, -0.34]);
-  assert.deepEqual(plain(pkg.popularityScores([5, 5], [undefined, undefined])), [0, 0]);
+test("popularity ranks match the shared heat fixture (and internal/modindex.Ranks)", () => {
+  const { mods } = readJSON("heat.json");
+  const ranks = plain(pkg.popularityRanks(mods.map((m) => m.stars), mods.map((m) => m.downloads ?? 0)));
+  assert.deepEqual(ranks, mods.map((m) => ({ percentile: m.percentile, heat: m.heat })));
+  // parseModCatalog ranks the whole index, a missing download count being 0.
+  const parsed = pkg.parseModCatalog({ mods });
+  assert.deepEqual(plain(parsed.map((e) => [e.percentile, e.heat])), mods.map((m) => [m.percentile, m.heat]));
+  assert.deepEqual(plain(pkg.popularityRanks([], [])), []);
+});
+
+test("popularity sorts by percentile, then the last updated", () => {
+  const mods = [
+    { id: "a", stars: 5, updated: "2024-01-01T00:00:00Z" },
+    { id: "b", stars: 50, updated: "2023-01-01T00:00:00Z" },
+    { id: "c", stars: 5, updated: "2025-01-01T00:00:00Z" },
+    { id: "D", stars: 5, updated: "2025-01-01T00:00:00Z" },
+  ];
+  const list = pkg.parseModCatalog({ mods });
+  assert.deepEqual(ids([...list].sort(pkg.compareEntries("popularity", null))), ["b", "c", "D", "a"]);
+  assert.deepEqual(ids([...list].sort(pkg.compareEntries("updated", null))), ["c", "D", "a", "b"]);
+});
+
+test("a pre-release is a version with a \"-\"", () => {
+  const d = pkg.parseCatalogModDetail({ id: "github.com/a/b", versions: [
+    { version: "1.0.0-rc.1", prerelease: false }, { version: "0.9.0", prerelease: true }] });
+  assert.deepEqual(plain(d.versions.map((v) => v.prerelease)), [true, false]);
+});
+
+test("the Category filter: mods and modpacks (an index without kinds: its modpack flag)", () => {
+  assert.deepEqual(plain(pkg.MOD_CATEGORIES), ["mod", "modpack", "addon", "world"]);
+  // The shared fixture has no modpack and no kinds: every mod is a mod.
+  assert.ok(entries.every((e) => e.modpack === false && plain(pkg.categoriesOf(e)).join() === "mod"));
+  assert.deepEqual(plain(run().counts.category), { mod: 111, modpack: 0, addon: 0, world: 0 });
+  assert.deepEqual(plain(pkg.facetOptions(entries).category), ["mod", "modpack", "addon", "world"]);
+
+  const list = pkg.parseModCatalog({ mods: [
+    { id: "github.com/a/pack", modpack: true, deps: { "github.com/a/b": "^1.0.0" } },
+    { id: "github.com/a/mod", deps: { "github.com/a/b": "^1.0.0" } },
+    { id: "github.com/a/other", modpack: "true" },
+  ] });
+  assert.deepEqual(plain(list.map((e) => e.modpack)), [true, false, false], "only modpack: true marks one");
+  assert.deepEqual(ids(run({ category: ["modpack"] }, "", list).matched), ["github.com/a/pack"]);
+  assert.deepEqual(ids(run({ category: ["mod"] }, "", list).matched), ["github.com/a/mod", "github.com/a/other"]);
+  assert.equal(run({ category: ["mod", "modpack"] }, "", list).matched.length, 3, "category values are OR");
+  // Each option counted as if it were the group's only value, within the other filters.
+  assert.deepEqual(plain(run({ category: ["modpack"] }, "", list).counts.category), { mod: 2, modpack: 1, addon: 0, world: 0 });
+  assert.deepEqual(plain(run({ dep: ["github.com/a/b"] }, "", list).counts.category), { mod: 1, modpack: 1, addon: 0, world: 0 });
+  assert.equal(pkg.filterCount({ ...pkg.DEFAULT_QUERY_STATE, category: ["modpack"], dep: ["x"] }), 2);
+  assert.deepEqual(plain(pkg.clearFilters({ ...pkg.DEFAULT_QUERY_STATE, category: ["mod"], q: "x" })), { ...plain(pkg.DEFAULT_QUERY_STATE), q: "x" });
+  // category= in any case, each once, in the group's order; unknown values go.
+  assert.deepEqual(plain(pkg.categoryValues(["MODPACK", " mod ", "modpack", "plugin"])), ["mod", "modpack"]);
+  assert.deepEqual(plain(pkg.categoryValues(["World", "addon"])), ["addon", "world"]);
+});
+
+test("the Category filter: the index's kinds, a mod in each of them", () => {
+  const list = pkg.parseModCatalog({ mods: [
+    { id: "github.com/a/mod", kinds: ["mod"] },
+    { id: "github.com/a/both", kinds: ["addon", "mod"] },
+    { id: "github.com/a/addon", kinds: ["addon"] },
+    { id: "github.com/a/world", kinds: ["world", "skin"] },
+    { id: "github.com/a/pack", modpack: true, kinds: ["modpack"] },
+    // a modpack is only a modpack; unknown or empty kinds fall back to the modpack flag
+    { id: "github.com/a/odd", kinds: ["mod", "modpack"] },
+    { id: "github.com/a/none", kinds: [] },
+  ] });
+  assert.deepEqual(plain(list.map((e) => e.kinds)), [["mod"], ["mod", "addon"], ["addon"], ["world"], ["modpack"], ["modpack"], ["mod"]]);
+  assert.deepEqual(ids(run({ category: ["addon"] }, "", list).matched).sort(), ["github.com/a/addon", "github.com/a/both"]);
+  assert.deepEqual(ids(run({ category: ["mod"] }, "", list).matched).sort(), ["github.com/a/both", "github.com/a/mod", "github.com/a/none"]);
+  assert.deepEqual(ids(run({ category: ["world"] }, "", list).matched), ["github.com/a/world"]);
+  assert.deepEqual(plain(run({}, "", list).counts.category), { mod: 3, modpack: 2, addon: 2, world: 1 });
+});
+
+test("a detail's category is its latest version's", () => {
+  const entry = (deps) => ({ "": [{ side: "client", platform: "win-x64", deps }] });
+  const of = (latest, versions) => pkg.detailIsModpack(pkg.parseCatalogModDetail({ id: "github.com/a/b", latest, versions }));
+  assert.equal(of(undefined, [{ version: "2.0.0", variants: entry({ "@modpack": "*" }) }, { version: "1.0.0", variants: entry({}) }]), true);
+  assert.equal(of(undefined, [{ version: "2.0.0", variants: entry({}) }, { version: "1.0.0", variants: entry({ "@modpack": "*" }) }]), false);
+  assert.equal(of({ version: "1.0.0" }, [{ version: "2.0.0-rc.1", variants: entry({}) }, { version: "1.0.0", variants: entry({ "@modpack": "*" }) }]), true);
+  // Any entry of any variant, side or platform.
+  assert.equal(of(undefined, [{ version: "1.0.0", variants: { "": [{ side: "server", platform: "linux-x64", deps: { "@modpack": "*" } }] } }]), true);
+  assert.equal(of(undefined, []), false);
+});
+
+test("legacy client variants: folded as the catalogue's version 5 has them", () => {
+  assert.equal(pkg.foldVariantName("client"), "");
+  assert.equal(pkg.foldVariantName("client_lua"), "lua");
+  assert.equal(pkg.foldVariantName("client_"), "client_");
+  assert.equal(pkg.foldVariantName("lua"), "lua");
+  assert.equal(pkg.foldVariantIdentifier("github.com/a/b#client"), "github.com/a/b#");
+  assert.equal(pkg.foldVariantIdentifier("github.com/a/b#client_lua"), "github.com/a/b#lua");
+  assert.equal(pkg.foldVariantIdentifier("github.com/a/b"), "github.com/a/b");
+  assert.equal(pkg.displayIdentity("github.com/a/b#client"), "github.com/a/b");
+  assert.equal(pkg.displayIdentity("github.com/a/b#client_lua"), "github.com/a/b#lua");
+  assert.equal(pkg.displayIdentity("github.com/a/b#"), "github.com/a/b#");
+
+  const entry = (side, platform = "win-x64", deps = {}) => ({ side, platform, deps, modpack: false });
+  const folded = plain(pkg.foldLegacyClientVariants({
+    variants: {
+      "": [entry("server"), entry("client", "win-x64", { x: "1" })],
+      client: [entry("server"), entry("client", "win-x64", { y: "1" })],
+      lua: [entry("server")],
+      client_lua: [entry("client")],
+      client_other: [entry("server")],
+    },
+  }));
+  assert.deepEqual(Object.keys(folded).sort(), ["", "client_other", "lua"]);
+  assert.deepEqual(folded[""], [entry("server"), entry("client", "win-x64", { y: "1" })]);
+  assert.deepEqual(folded.lua, [entry("server"), entry("client")]);
+  // a lip.toml version is as published
+  const toml = { format: 4, variants: { client: [entry("client")] } };
+  assert.equal(pkg.foldLegacyClientVariants(toml), toml.variants);
+
+  // version 4 (as published) and version 5 (folded) of the catalogue read the same
+  const v4 = plain(detail("github.com/LiteLDev/LegacyScriptEngine"));
+  const v5 = plain(detail("v5/github.com/LiteLDev/LegacyScriptEngine"));
+  assert.deepEqual(v4.versions.map((v) => v.variants), v5.versions.map((v) => v.variants));
+  assert.equal(v4.latest.variant, v5.latest.variant);
+});
+
+test("a dependency on the client game is a game range, not a package to install", () => {
+  assert.ok(pkg.isClientGameKey("github.com/LiteLDev/minecraft"));
+  assert.ok(pkg.isClientGameKey("GitHub.com/liteldev/Minecraft#x"));
+  assert.ok(!pkg.isClientGameKey("github.com/LiteLDev/minecraft-extra"));
+  assert.ok(!pkg.isClientGameKey("github.com/LiteLDev/LeviLamina"));
+  const modpack = pkg.parseCatalogModDetail({
+    id: "github.com/a/pack",
+    name: "pack",
+    versions: [
+      {
+        version: "1.0.0",
+        variants: {
+          "": [{
+            side: "client", platform: "win-x64",
+            deps: { "@modpack": "*", "github.com/LiteLDev/minecraft": "1.21.130", "github.com/a/b": "^1.0.0" },
+          }],
+        },
+      },
+    ],
+  });
+  const files = pkg.variantFiles(modpack, "", "client", "win-x64");
+  assert.deepEqual(plain(files[0].gameRanges), ["1.21.130"]);
+  assert.deepEqual(plain(files[0].llRanges), []);
+  assert.deepEqual(plain(files[0].otherDeps), { "github.com/a/b": "^1.0.0" });
+});
+
+test("names: bare deps keys, game dependencies and levimc.internal", () => {
+  assert.equal(pkg.expandBare("bds"), "github.com/LiteLDev/bds");
+  assert.equal(pkg.expandBare("LeviLamina#client"), "github.com/LiteLDev/LeviLamina#client");
+  assert.equal(pkg.expandBare("example.com/x"), "example.com/x");
+  assert.equal(pkg.expandBare("@modpack"), "@modpack");
+  assert.equal(pkg.isGameDependency("minecraft"), true);
+  assert.equal(pkg.isGameDependency("github.com/LiteLDev/bds"), true);
+  assert.equal(pkg.isGameDependency("github.com/LiteLDev/bds#x"), false);
+  assert.equal(pkg.isGameDependency("LeviLamina"), false);
+  // levimc.internal is never shown; the id itself is what is looked up.
+  assert.equal(pkg.displayPackageId("levimc.internal/mcpack/0d6f8c2a"), "mcpack/0d6f8c2a");
+  assert.equal(pkg.displayPackageId("github.com/LiteLDev/LeviLamina"), "github.com/LiteLDev/LeviLamina");
+  const [mod] = pkg.parseModCatalog({ mods: [{ id: "example.com/m", deps: { bds: "1.21.130", minecraft: "*", LeviLamina: "1.7.0", "@modpack": "*" } }] });
+  assert.deepEqual(plain(mod.deps), { "github.com/LiteLDev/LeviLamina": "1.7.0" });
 });

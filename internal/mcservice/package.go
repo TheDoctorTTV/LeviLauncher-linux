@@ -6,11 +6,14 @@ import (
 	"log"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/liteldev/LeviLauncher/internal/apppath"
 	"github.com/liteldev/LeviLauncher/internal/modindex"
+	"github.com/liteldev/LeviLauncher/internal/mods"
+	"github.com/liteldev/LeviLauncher/internal/pkgcore/pkgmodel"
 	pkgref "github.com/liteldev/LeviLauncher/internal/pkgcore/ref"
 	"github.com/liteldev/LeviLauncher/internal/pkgmgr"
 	"github.com/liteldev/LeviLauncher/internal/types"
@@ -46,7 +49,7 @@ var (
 	pkgPlanPackages      = pkgmgr.PlanPackages
 	pkgUninstallPackages = pkgmgr.UninstallPackages
 	pkgResolveTargetDir  = resolvePackageTargetDir
-	// pkgFetchDetail fetches a package's catalogue detail (levimc.org/api/v4/mods).
+	// pkgFetchDetail fetches a package's catalogue detail (levimc.org/api/v5/mods).
 	pkgFetchDetail = func(ctx context.Context, packageID string) (*modindex.Detail, error) {
 		return modindex.NewClient().FetchDetail(ctx, packageID)
 	}
@@ -144,6 +147,12 @@ func buildPackageRequest(identifier string) (packageRequest, bool) {
 		id := "curseforge.com/" + parts.base[len("curseforge.com/"):]
 		return packageRequest{identifier: id, packageID: id, requestRef: id, named: true}, parts.variant == ""
 	}
+	if pkgmodel.ContentType(parts.base) != "" {
+		// A content package of levimc.internal is named by its full id; it
+		// has only the variant "".
+		return packageRequest{identifier: parts.base, packageID: parts.base, requestRef: parts.base, named: true},
+			parts.variant == ""
+	}
 	if !pkgIdentifierPattern.MatchString(parts.base) || strings.HasPrefix(strings.ToLower(parts.base), "curseforge.com/") {
 		return packageRequest{}, false
 	}
@@ -167,18 +176,31 @@ func buildPackageRequest(identifier string) (packageRequest, bool) {
 // package's catalogue detail, for version (or the newest version that has
 // such a variant). ok is false when the catalogue cannot say (it is
 // unreachable or does not list the package); a package listed without such
-// a variant gets "" (the package engine then reports what is missing).
-func choosePackageVariant(ctx context.Context, packageID, version string) (variant string, ok bool) {
+// a variant gets "" (the package engine then reports what is missing). d is
+// the detail read (nil when ok is false).
+func choosePackageVariant(ctx context.Context, packageID, version string) (variant string, d *modindex.Detail, ok bool) {
 	d, err := pkgFetchDetail(ctx, packageID)
 	if err != nil {
 		log.Printf("choosePackageVariant: no catalogue detail for %s: %v", packageID, err)
-		return "", false
+		return "", nil, false
 	}
 	if v, found := modindex.ChooseVariant(d, version, modindex.TargetSide, modindex.TargetPlatform); found {
-		return v, true
+		return v, d, true
 	}
 	log.Printf("choosePackageVariant: %s %s has no variant for %s on %s", packageID, version, modindex.TargetSide, modindex.TargetPlatform)
-	return "", true
+	return "", d, true
+}
+
+// pkgInstallRef is the identity to ask the package engine for, for a variant
+// of the catalogue (d, nil when it could not be read) at version: a
+// tooth.json release keeps its client build in its legacy client variant
+// ("client", "client_<y>"; the catalogue folds them, see
+// modindex.InstallVariant), so that is asked for, and orNoLabel lets
+// pkgRunSwitching fall back to the variant when the release has no such
+// label.
+func pkgInstallRef(d *modindex.Detail, packageID, version, variant string) (ref string, orNoLabel bool) {
+	request, fallback := modindex.InstallVariant(d, version, variant)
+	return pkgref.Identity(packageID, request), fallback
 }
 
 // packageStateFor returns the installed package with req's package id,
@@ -411,6 +433,12 @@ func queryPackageInstallStates(
 				state.Installed = matched.Installed
 				state.ExplicitInstalled = matched.ExplicitInstalled
 				state.InstalledVersion = matched.InstalledVersion
+				state.Folders = append([]string(nil), matched.Folders...)
+				state.Name = matched.Name
+				state.Logo = matched.Logo
+				state.Description = matched.Description
+				state.Tags = append([]string(nil), matched.Tags...)
+				state.Content = packageContentDirs(matched.Content)
 			}
 		}
 
@@ -462,8 +490,10 @@ func InstallPackage(ctx context.Context, targetName string, identifier string, v
 	// The installed package this request changes in place: any installed
 	// variant of the package for a request without a variant, else only the
 	// variant named.
+	// (A legacy client variant is the variant it is folded into: an
+	// installed "X#client_lua" is the catalogue's "lua".)
 	state, installed := packageStateFor(states, req.packageID)
-	if installed && req.named && !strings.EqualFold(state.Variant, req.variant) {
+	if installed && req.named && !modindex.SameVariant(state.Variant, req.variant) {
 		state, installed = pkgmgr.PackageInstallState{}, false
 	}
 
@@ -475,10 +505,21 @@ func InstallPackage(ctx context.Context, targetName string, identifier string, v
 		// No variant named: the catalogue says which one has a client entry
 		// for this platform. When it cannot, ask for the conventional
 		// client variant, and for "" when the release has none.
-		if variant, ok := choosePackageVariant(ctx, req.packageID, normalizedVersion); ok {
-			ref = pkgref.Identity(req.packageID, variant)
+		if variant, d, ok := choosePackageVariant(ctx, req.packageID, normalizedVersion); ok {
+			ref, orNoLabel = pkgInstallRef(d, req.packageID, normalizedVersion, variant)
 		} else {
 			ref, orNoLabel = req.packageID+"#"+pkgClientVariant, true
+		}
+	default:
+		// A variant of the catalogue (folded): a tooth.json release has its
+		// client build in the legacy client variant.
+		if _, legacy := modindex.LegacyClientBase(req.variant); !legacy && !strings.HasPrefix(strings.ToLower(req.packageID), "curseforge.com/") {
+			d, err := pkgFetchDetail(ctx, req.packageID)
+			if err != nil {
+				log.Printf("InstallPackage: no catalogue detail for %s: %v", req.packageID, err)
+				d = nil
+			}
+			ref, orNoLabel = pkgInstallRef(d, req.packageID, normalizedVersion, req.variant)
 		}
 	}
 
@@ -604,6 +645,36 @@ func UninstallPackage(ctx context.Context, targetName string, identifier string)
 	return uninstallPackageByID(ctx, "UninstallPackage", targetName, targetDir, req.packageID, req.requestRef)
 }
 
+// DeleteMod respects package ownership even when a local package is absent
+// from the online catalogue and consequently appears as an ordinary mod.
+func DeleteMod(ctx context.Context, targetName, folder string) string {
+	targetDir, code := pkgResolveTargetDir(targetName)
+	if code != "" {
+		return code
+	}
+	states, err := queryPackageStates(ctx, targetDir)
+	if err != nil {
+		return pkgmgr.ErrorResult("ERR_PKG_QUERY_FAILED", err)
+	}
+	var owner *pkgmgr.PackageInstallState
+	for _, state := range states {
+		for _, f := range state.Folders {
+			if strings.EqualFold(f, strings.TrimSpace(folder)) {
+				if owner != nil {
+					return "ERR_PKG_UNINSTALL_FAILED"
+				}
+				copy := state
+				owner = &copy
+				break
+			}
+		}
+	}
+	if owner != nil {
+		return uninstallPackageByID(ctx, "DeleteMod", targetName, targetDir, owner.ID, owner.Identity)
+	}
+	return mods.DeleteMod(targetName, folder)
+}
+
 func GetPackageInstallStates(ctx context.Context, targetName string, identifiers []string) []types.PackageInstallStateEntry {
 	requests := make([]packageInstallStateRequest, 0, len(identifiers))
 	for _, identifier := range identifiers {
@@ -626,4 +697,61 @@ func GetPackageInstallState(ctx context.Context, targetName string, identifier s
 		}
 	}
 	return entries[0].State
+}
+
+// GetInstalledPackageStates lists every installed package of targetName, with
+// the mod folders the workspace records as its files. A package manager
+// failure yields no entries: callers then fall back to matching catalogue
+// names, as without install records.
+func GetInstalledPackageStates(ctx context.Context, targetName string) []types.PackageInstallStateEntry {
+	targetDir, errCode := pkgResolveTargetDir(targetName)
+	if errCode != "" {
+		return []types.PackageInstallStateEntry{}
+	}
+	states, err := queryPackageStates(ctx, targetDir)
+	if err != nil {
+		log.Printf("GetInstalledPackageStates: the package manager query failed in %s: %v", targetName, err)
+		return []types.PackageInstallStateEntry{}
+	}
+	keys := make([]string, 0, len(states))
+	for key := range states {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	entries := make([]types.PackageInstallStateEntry, 0, len(keys))
+	for _, key := range keys {
+		state := states[key]
+		if !state.Installed || strings.TrimSpace(state.ID) == "" {
+			continue
+		}
+		entries = append(entries, types.PackageInstallStateEntry{
+			IdentifierKey: state.ID,
+			State: types.PackageInstallState{
+				Identifier:        state.ID,
+				PackageRef:        state.Identity,
+				Installed:         true,
+				ExplicitInstalled: state.ExplicitInstalled,
+				InstalledVersion:  state.InstalledVersion,
+				Folders:           append([]string(nil), state.Folders...),
+				Name:              state.Name,
+				Logo:              state.Logo,
+				Description:       state.Description,
+				Tags:              append([]string(nil), state.Tags...),
+				Content:           packageContentDirs(state.Content),
+			},
+		})
+	}
+	return entries
+}
+
+// packageContentDirs converts the Bedrock content of a package.
+func packageContentDirs(dirs []pkgmgr.ContentDir) []types.PackageContentDir {
+	if len(dirs) == 0 {
+		return nil
+	}
+	out := make([]types.PackageContentDir, len(dirs))
+	for i, d := range dirs {
+		out[i] = types.PackageContentDir{Kind: d.Kind, Path: d.Path}
+	}
+	return out
 }
