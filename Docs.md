@@ -18,6 +18,29 @@ On a merge, rename upstream's `darwin*` names in these files to `unix*`.
 Upstream files tagged `//go:build windows || darwin` that `main_unix.go` calls
 need `|| linux` added (as `window_fit.go` has).
 
+## Building the AppImage
+
+`./build-appimage.sh` (`--clean` to wipe the previous AppDir) is run from the
+host, and builds inside a Debian 13 distrobox:
+
+```
+host: build-appimage.sh
+  ├─ no distrobox?            → error
+  ├─ no "Debian" box?         → distrobox create (debian-toolbox:13)
+  └─ distrobox enter Debian -- build-appimage.sh
+        box: tools missing?   → install-build-deps.sh (apt, asks for sudo)
+             build            → bin/LeviLauncher-<version>-x86_64.AppImage
+```
+
+- Why a box: the AppImage bundles the build machine's GTK and WebKitGTK, so
+  it only runs on distros with the same or a newer glibc. A fixed Debian 13
+  baseline keeps it the same whatever the host is (a rolling-release host
+  would make an AppImage that older distros cannot start).
+- The box shares `$HOME`, so the project, `bin/` and
+  `.appimage-build/tools/` are the same paths inside and out.
+- `BOX=<name> ./build-appimage.sh` uses another box. The script knows it is
+  in a box from distrobox's `CONTAINER_ID` variable.
+
 ## Versions and updates
 
 - The version is `info.version` in `build/config.yml`. `build-appimage.sh`

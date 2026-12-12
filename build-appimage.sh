@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Builds the LeviLauncher AppImage on x86_64 (Debian/Ubuntu, Fedora or Arch-based).
-# Install what it needs first with ./install-build-deps.sh.
+# Builds the LeviLauncher AppImage on x86_64, inside a Debian 13 distrobox.
+# Run it from the host: it creates the box the first time, then runs itself
+# in it and installs missing build tools there (./install-build-deps.sh).
 #
 #   ./build-appimage.sh          build
 #   ./build-appimage.sh --clean  wipe the previous AppDir first
+#   BOX=<name> ./build-appimage.sh   use another distrobox
 #
 # Output: bin/LeviLauncher-<version>-x86_64.AppImage. Upload it to a GitHub
 # release tagged v<version> (ending in -linux); the launcher's own updater
@@ -42,9 +44,49 @@ version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ];
 
 [ "$(uname -m)" = "x86_64" ] || die "only x86_64 is supported (GDK-Proton and Minecraft are x86_64)"
 
+# ---------------------------------------------------------------- on the host
+# The AppImage bundles the build machine's libraries, so it only runs on
+# distros at least as new as that machine. Building in a fixed Debian 13 box
+# keeps that baseline the same whatever the host is.
+BOX="${BOX:-Debian}"
+BOX_IMAGE="quay.io/toolbx-images/debian-toolbox:13"
+
+# distrobox sets CONTAINER_ID inside a box. Not set = we're on the host.
+if [ -z "${CONTAINER_ID:-}" ]; then
+	command -v distrobox >/dev/null || die "distrobox not found; install it from your distro's packages"
+	if ! distrobox list --no-color 2>/dev/null | awk -F'|' 'NR>1 {gsub(/ /,"",$2); print $2}' | grep -qx "$BOX"; then
+		step "Creating the '$BOX' distrobox ($BOX_IMAGE)"
+		distrobox create --yes --name "$BOX" --image "$BOX_IMAGE"
+	fi
+	# distrobox shares $HOME, so the project is at the same path inside the
+	# box. Entering also starts the box when it is stopped.
+	step "Building inside the '$BOX' distrobox"
+	exec distrobox enter "$BOX" -- "$ROOT/build-appimage.sh" "$@"
+fi
+
+# ---------------------------------------------------------------- in the box
 export GOROOT="$TOOLS/go" GOTOOLCHAIN=local CGO_ENABLED=1
 export PATH="$TOOLS/bin:$GOROOT/bin:$PATH"
 
+# Install the build tools in the box the first time (or when one is missing).
+deps_ok() {
+	# install-build-deps.sh writes .levi-version after unpacking Go, and
+	# go.env holds Go's defaults (GOPROXY...). Either missing = a broken Go.
+	[ -f "$TOOLS/go/.levi-version" ] && [ -f "$GOROOT/go.env" ] || return 1
+	for tool in go wails3 linuxdeploy-x86_64.AppImage linuxdeploy-plugin-appimage-x86_64.AppImage \
+		linuxdeploy-plugin-gtk.sh pkg-config perl node npm gcc; do
+		command -v "$tool" >/dev/null || return 1
+	done
+	pkg-config --exists gtk+-3.0 webkit2gtk-4.1 2>/dev/null || return 1
+	command -v x86_64-w64-mingw32-g++-posix >/dev/null || command -v x86_64-w64-mingw32-g++ >/dev/null
+}
+if ! deps_ok; then
+	step "Build dependencies missing in the box, installing them"
+	"$ROOT/install-build-deps.sh"
+	hash -r
+fi
+
+# Checked again, with a message for whatever is still missing.
 for tool in go wails3 linuxdeploy-x86_64.AppImage linuxdeploy-plugin-appimage-x86_64.AppImage \
 	linuxdeploy-plugin-gtk.sh pkg-config perl node npm gcc; do
 	command -v "$tool" >/dev/null || missing "$tool"
