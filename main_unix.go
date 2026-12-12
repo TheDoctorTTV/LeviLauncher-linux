@@ -278,6 +278,9 @@ func handleUnixSecondInstanceArgs(args []string, deliverLink func(string) error,
 }
 
 func main() {
+	// Linux: the display backend and WebKit renderer, before GTK starts; takes
+	// --wayland, --x11 and --shm out of the arguments (display_linux.go).
+	os.Args = setupPlatformDisplay(os.Args)
 	if len(os.Args) >= 2 && os.Args[1] == "--attach-console" {
 		os.Exit(gameconsole.RunCLI(os.Args[2:]))
 	}

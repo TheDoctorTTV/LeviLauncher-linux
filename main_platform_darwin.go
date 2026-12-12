@@ -12,6 +12,11 @@ const linuxProgramName = ""
 
 var webviewReadyEvent = events.Mac.WebViewDidFinishNavigation
 
+// setupPlatformDisplay has nothing to choose on macOS (see display_linux.go).
+func setupPlatformDisplay(args []string) []string {
+	return args
+}
+
 func platformWindowOptions(o application.WebviewWindowOptions) application.WebviewWindowOptions {
 	return o
 }

@@ -16,34 +16,67 @@ that the fork renamed to Unix files are where upstream's macOS changes land:
 
 On a merge, rename upstream's `darwin*` names in these files to `unix*`.
 Upstream files tagged `//go:build windows || darwin` that `main_unix.go` calls
-need `|| linux` added (as `window_fit.go` has).
+need `|| linux` added (as `window_fit.go` has). The root `Taskfile.yml`
+keeps the fork's `linux: ./build/appimage/Taskfile.yml` include line.
 
 ## Building the AppImage
 
-`./build-linux-appimage.sh` (`--clean` to wipe the previous AppDir) is run from the
-host, and builds inside a Debian 13 distrobox:
+Build inside a Debian 13 distrobox, with Wails' built-in Task:
 
 ```
-host: build-linux-appimage.sh
-  ├─ no distrobox?            → error
-  ├─ no "Debian" box?         → distrobox create (debian-toolbox:13)
-  └─ distrobox enter Debian -- build-linux-appimage.sh
-        box: tools missing?   → install-linux-build-deps.sh (apt, asks for sudo)
-             build            → bin/LeviLauncher-<version>-x86_64.AppImage
+distrobox enter Debian
+  ./install-linux-build-deps.sh     once, and after the tools were wiped (apt, asks for sudo)
+  wails3 task package               → linux:package
+    └─ linux:build
+         ├─ linux:build:native      → internal/leviloader/LeviLauncher.dll (MinGW)
+         ├─ linux:build:frontend    → bindings + npm build
+         └─ go build                → bin/levilauncher
+    └─ build/appimage/appimage.sh   → bin/LeviLauncher-<version>-x86_64.AppImage
 ```
 
-- Why a box: the AppImage bundles the build machine's GTK and WebKitGTK, so
-  it only runs on distros with the same or a newer glibc. A fixed Debian 13
-  baseline keeps it the same whatever the host is (a rolling-release host
-  would make an AppImage that older distros cannot start).
-- The box shares `$HOME`, so the project, `bin/` and
-  `.appimage-build/tools/` are the same paths inside and out.
-- `BOX=<name> ./build-linux-appimage.sh` uses another box. The script knows it is
-  in a box from distrobox's `CONTAINER_ID` variable.
+| Command | Does |
+|---|---|
+| `wails3 task --list` | lists the tasks |
+| `wails3 task package` | the AppImage (`package` runs `linux:package` on Linux) |
+| `wails3 task build` | only `bin/levilauncher` |
+| `wails3 task linux:build:native` | only the DLL; skipped when its sources did not change |
+
+- `wails3` is in `.appimage-build/tools/bin/`, which is not on PATH by
+  itself. Add it inside the box only (in fish:
+  `if set -q CONTAINER_ID; fish_add_path --path <repo>/.appimage-build/tools/bin; end`),
+  so a build on the host cannot happen by mistake.
+- The Taskfile puts `.appimage-build/tools/bin` and its Go first on PATH for
+  the commands that need them (a `{{.WITH_TOOLS}}` prefix: Task ignores
+  `env: PATH`).
+- Nothing checks the tools before a build. If `go` or `wails3` fails with
+  missing files or "not in std" errors, the tools were wiped or are broken:
+  delete `.appimage-build/tools/go` and run `./install-linux-build-deps.sh`.
+- To rebuild the DLL, delete `internal/leviloader/LeviLauncher.dll`: Task
+  skips `linux:build:native` while its sources are unchanged (fingerprints in
+  `.task/`).
+
+The steps are tasks in `build/appimage/Taskfile.yml`, included as `linux:` by
+the root `Taskfile.yml`, the same way upstream's `windows:` and `darwin:` are.
+The two long shell steps are scripts next to it: `build/appimage/native.sh`
+(the MinGW DLL) and `build/appimage/appimage.sh` (AppDir, linuxdeploy, WebKit
+relocation, AppImage).
+
+They live in `build/appimage/`, not `build/linux/`: upstream git-ignores
+`build/linux/` because `wails3 update build-assets` regenerates Wails' own
+Linux templates there (its own `Taskfile.yml` among them), which would
+overwrite ours.
+
+Why a box: the AppImage bundles the build machine's GTK and WebKitGTK, so it
+only runs on distros with the same or a newer glibc. A fixed Debian 13
+baseline keeps it the same whatever the host is (a rolling-release host would
+make an AppImage that older distros cannot start). The box shares `$HOME`, so
+the project, `bin/` and `.appimage-build/tools/` are the same paths inside and
+out. To create the box: `distrobox create --name Debian --image
+quay.io/toolbx-images/debian-toolbox:13`.
 
 ## Versions and updates
 
-- The version is `info.version` in `build/config.yml`. `build-linux-appimage.sh`
+- The version is `info.version` in `build/config.yml`. `build/appimage/appimage.sh`
   names the AppImage from it: `LeviLauncher-<version>-x86_64.AppImage`.
 - Linux versions end in `-linux` (`1.2.1-linux`). Release tags are `v` plus
   the version (`v1.2.1-linux`).
@@ -60,3 +93,27 @@ host: build-linux-appimage.sh
 The window is never smaller than 600x400 (`window_fit.go`, shared with
 upstream). A saved or default size larger than the screen's work area is
 shrunk to fit it at startup.
+
+## Display backend and WebKit renderer
+
+The launcher picks these itself before GTK starts (`display_linux.go`), and
+the AppImage's `AppRun` picks the same, so the AppImage, `bin/levilauncher`
+and `wails3 task run` all behave alike:
+
+| | Chosen | Why |
+|---|---|---|
+| `GDK_BACKEND` | `wayland,x11` on a Wayland session (GTK falls back to X11/XWayland when Wayland cannot be opened), `x11` otherwise | An inherited `GDK_BACKEND` is ignored: XWayland apps (Electron, e.g. GitHub Desktop) set `x11` and pass it to every file manager and terminal they open |
+| `WEBKIT_DISABLE_DMABUF_RENDERER` | `0` unless set by the user | Wails sets `1` on NVIDIA, which in WebKitGTK 2.46+ turns GPU rendering off (CPU drawing, heavy lag) |
+| `WEBKIT_FORCE_DMABUF_RENDERER` | `1` unless set by the user | Opt-out of Debian/Ubuntu's `disable-nvidia-dmabuf.patch` (the AppImage bundles Debian's WebKitGTK) |
+
+Launch options (the AppImage's AppRun consumes them; the bare binary takes
+them out of its arguments): `--wayland` or `--x11` force a backend, `--shm`
+hands WebKit's frames over through shared memory instead of DMA-BUF, for
+drivers whose DMA-BUF hand-off fails (blank or frozen window).
+
+Wails sets its defaults in its package `init()`, before `main()` runs, so the
+launcher reads the environment it was started with from `/proc/self/environ`
+(which `setenv` does not change) to tell the user's values from Wails'. When
+`LEVI_APPRUN_FLAGS` is in it, AppRun has already chosen and nothing is changed.
+With `--debug`, the `[webkit] renderer settings` and `frame hand-off` lines in
+`~/.local/state/LeviLauncher/Logs/startup.log` show the result.

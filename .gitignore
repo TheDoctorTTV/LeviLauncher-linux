@@ -57,5 +57,5 @@ build/windows/nsis/wails_tools.nsh
 build/windows/wails.exe.manifest
 build/windows/info.json
 
-# build-linux-appimage.sh
+# wails3 task package (build/appimage/Taskfile.yml)
 /.appimage-build/

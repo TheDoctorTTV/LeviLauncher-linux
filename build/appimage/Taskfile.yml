@@ -1,0 +1,78 @@
+version: "3"
+
+# Linux (fork): the AppImage. Run in the Debian 13 distrobox, after
+# ./install-linux-build-deps.sh: `wails3 task package` (or `build` for the
+# binary only).
+#
+# The tools install-linux-build-deps.sh puts in .appimage-build/tools/ (Go,
+# wails3, linuxdeploy) come first on PATH for the commands that need them,
+# through the {{.WITH_TOOLS}} prefix. Task ignores PATH under env: when the
+# shell already has a PATH (all of them do), so a prefix on each command is
+# the way that works.
+
+vars:
+  WORK: "{{.ROOT_DIR}}/.appimage-build"
+  TOOLS: "{{.ROOT_DIR}}/.appimage-build/tools"
+  # gtk3: the WebKitGTK 4.1 stack. Its web process is not sandboxed with
+  # bubblewrap, which cannot see into an AppImage's mount.
+  BUILD_TAGS: "gtk3,production"
+  BINARY: "{{.ROOT_DIR}}/bin/levilauncher"
+  WITH_TOOLS: 'PATH="{{.TOOLS}}/bin:{{.TOOLS}}/go/bin:$PATH"'
+
+env:
+  GOTOOLCHAIN: local
+  CGO_ENABLED: "1"
+
+tasks:
+  build:native:
+    summary: Cross-compiles the Windows x64 mod loader (LeviLauncher.dll) with MinGW-w64
+    platforms: [linux]
+    dir: "{{.ROOT_DIR}}"
+    # MSVC builds it on Windows (common:build:native); MinGW-w64 cross-compiles
+    # the same sources here. Skipped when no source changed.
+    sources:
+      - native/levilauncher/src/**/*.cpp
+      - native/levilauncher/src/**/*.h
+      - build/appimage/native.sh
+    generates:
+      - internal/leviloader/LeviLauncher.dll
+    cmds:
+      - bash build/appimage/native.sh "{{.WORK}}"
+
+  build:frontend:
+    summary: Generates the bindings and builds the production frontend
+    platforms: [linux]
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - '{{.WITH_TOOLS}} wails3 generate bindings -f "-tags {{.BUILD_TAGS}}" -clean=true'
+      # The Task in wails3 (v3.40) ignores dir: on a single command, so cd.
+      - cd "{{.ROOT_DIR}}/frontend" && npm ci --no-audit --no-fund && npm run build
+    env:
+      PRODUCTION: "true"
+
+  build:
+    summary: Builds the launcher binary (bin/levilauncher)
+    platforms: [linux]
+    dir: "{{.ROOT_DIR}}"
+    # In order, not as deps (which run in parallel): the bindings need the
+    # DLL that go:embed reads, and the binary embeds the built frontend.
+    cmds:
+      - '{{.WITH_TOOLS}} go version'
+      - task: build:native
+      - task: build:frontend
+      - '{{.WITH_TOOLS}} go build -tags "{{.BUILD_TAGS}}" -trimpath -buildvcs=false -ldflags "-s -w" -o "{{.BINARY}}" .'
+
+  package:
+    summary: Builds the launcher and packages it as bin/LeviLauncher-<version>-x86_64.AppImage
+    platforms: [linux]
+    dir: "{{.ROOT_DIR}}"
+    cmds:
+      - task: build
+      - '{{.WITH_TOOLS}} bash build/appimage/appimage.sh "{{.BINARY}}" "{{.WORK}}" "{{.ROOT_DIR}}/bin"'
+
+  run:
+    summary: Runs the launcher binary built by build
+    platforms: [linux]
+    cmds:
+      - node "{{.ROOT_DIR}}/build/wait-for-dev-server.mjs"
+      - "{{.BINARY}}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AppRun for the LeviLauncher AppImage. build-linux-appimage.sh installs it.
+# AppRun for the LeviLauncher AppImage. build/appimage/appimage.sh installs it.
 set -u
 
 HERE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
@@ -47,12 +47,15 @@ export LEVI_APPRUN_FLAGS="${apprun_flags[*]}"
 # Display backend. The GTK hook above forces X11; instead, in order:
 #   1. --wayland or --x11
 #   2. the current session: Wayland on a Wayland session, X11 otherwise
+# The launcher makes the same choices when it is started without AppRun
+# (display_linux.go); keep the two in step.
 # An inherited GDK_BACKEND is ignored: file managers and other launchers pass
 # down their own (often x11), which is not a choice the user made for this app.
 # It is still restored for the host programs the launcher starts.
 if [ -z "$backend" ]; then
 	if [ -n "${WAYLAND_DISPLAY:-}" ] || { [ "${XDG_SESSION_TYPE:-}" = wayland ] && [ -z "${DISPLAY:-}" ]; }; then
-		backend=wayland
+		# GTK falls back to X11 (XWayland) when Wayland cannot be opened.
+		backend=wayland,x11
 	else
 		backend=x11
 	fi
