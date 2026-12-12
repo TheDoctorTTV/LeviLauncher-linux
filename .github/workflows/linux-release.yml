@@ -1,0 +1,109 @@
+# Linux fork: builds the AppImage and the native binary and publishes the
+# release when a v*-linux tag is pushed. Upstream's release.yml and ci.yml
+# (Windows, macOS) stay as upstream has them, disabled in this fork's Actions
+# settings, so upstream merges never conflict here.
+#
+# Before tagging: set info.version in build/config.yml to the tag without its
+# "v", and add that version's section to CHANGELOG-linux.md.
+name: Linux Release
+
+on:
+  push:
+    tags:
+      - "v*-linux"
+
+# A release must never be cancelled half way through publishing.
+concurrency:
+  group: linux-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    # The same baseline as the Debian 13 distrobox the AppImage is built in
+    # locally: the AppImage bundles this system's libraries.
+    container: debian:13
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Read version, beta flag and release notes
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          # info.version (two spaces in); the top-level "version" is the file format.
+          VERSION="$(sed -n '/^info:/,/^[^ ]/s/^  version: *"\([^"]*\)".*/\1/p' build/config.yml | head -n1)"
+          BETA="$(sed -n 's/^  beta: *"\([^"]*\)".*/\1/p' build/config.yml | head -n1)"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match info.version \"$VERSION\" in build/config.yml"
+            exit 1
+          fi
+          # The version's section of CHANGELOG-linux.md: from "## [<version>]"
+          # up to the next "## " heading.
+          awk -v v="$VERSION" '
+            /^## / { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
+            found { print }
+          ' CHANGELOG-linux.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::CHANGELOG-linux.md has no section for [$VERSION]"
+            exit 1
+          fi
+          {
+            echo "version=$VERSION"
+            if [ "$BETA" = "true" ]; then echo "prerelease=true"; else echo "prerelease=false"; fi
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        shell: bash
+        # Runs as root in the container: apt without sudo.
+        run: ./install-linux-build-deps.sh
+
+      - name: Build the AppImage and the native binary
+        shell: bash
+        run: .appimage-build/tools/bin/wails3 task package
+
+      - name: Add the native binary's dependencies to the notes
+        shell: bash
+        run: |
+          cat >> release-notes.md <<'EOF'
+
+          ## Native binary dependencies
+
+          The AppImage bundles everything. The native binary (`levilauncher`) uses your system's libraries and needs glibc 2.34 or newer. WebKitGTK 4.1 pulls in GTK 3 and libsoup 3 with it:
+
+          **Debian / Ubuntu (apt)**
+          ```bash
+          sudo apt install libwebkit2gtk-4.1-0
+          ```
+
+          **Fedora (dnf)**
+          ```bash
+          sudo dnf install webkit2gtk4.1
+          ```
+
+          **Arch (pacman)**
+          ```bash
+          sudo pacman -S webkit2gtk-4.1
+          ```
+          EOF
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          draft: false
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          body_path: release-notes.md
+          fail_on_unmatched_files: true
+          files: |
+            bin/LeviLauncher-${{ steps.meta.outputs.version }}-x86_64.AppImage
+            bin/levilauncher

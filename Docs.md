@@ -97,6 +97,31 @@ quay.io/toolbx-images/debian-toolbox:13`.
   `1.2.0-beta.7` is older than `1.2.0`. Do not take upstream's beta number
   for a Linux release: bump the patch number past the last Linux release
   instead.
+- `beta: "true"` in `build/config.yml` makes the release a pre-release, which
+  only builds with beta set (or beta updates turned on) are offered.
+
+## Publishing a release
+
+Pushing a `v*-linux` tag runs `.github/workflows/linux-release.yml`, which
+builds and publishes the release by itself:
+
+```
+1. build/config.yml     info.version "1.4.0-linux", beta "false"
+2. CHANGELOG-linux.md   add "## [1.4.0-linux] - <date>" with the notes
+3. commit, push, then tag v1.4.0-linux (git push origin v1.4.0-linux, or
+   create the tag in GitHub's release form)
+   └─ debian:13 container
+        ├─ stops unless the tag is "v" + info.version and the changelog has that section
+        ├─ ./install-linux-build-deps.sh, wails3 task package
+        └─ release v1.4.0-linux: the changelog section + the native binary's
+           dependencies; AppImage and levilauncher attached; pre-release if beta
+```
+
+Upstream's `release.yml` and `ci.yml` (Windows and macOS builds) are left as
+upstream has them and disabled in the fork's Actions settings (Actions →
+workflow → ⋯ → Disable workflow), so merges never conflict there. Left
+enabled, upstream's `release.yml` also runs on every `v*` tag and, if its
+builds pass, publishes a release with upstream's changelog and installers.
 
 ## Window size
 

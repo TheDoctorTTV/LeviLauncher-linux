@@ -1,0 +1,31 @@
+# Changelog (Linux)
+
+The Linux fork's releases. Each `## [<version>]` section becomes the notes of
+the GitHub release tagged `v<version>` (.github/workflows/linux-release.yml);
+the native binary's dependencies are added below them automatically. Upstream's
+own changes are in CHANGELOG.md.
+
+## [1.3.0-linux] - 2026-12-12
+
+The first full (non-beta) release of LeviLauncher for Linux.
+
+### Added
+
+- **Native binary:** a much smaller download alongside the AppImage. It uses your system's libraries instead of bundling them (see the dependencies below).
+
+## [1.2.1-linux] - 2026-12-12
+
+Synced with upstream LeviLauncher **1.2.0-beta.7**.
+
+### Linux
+
+- Built on Debian 13
+- The window can shrink to 600×400 and fits small screens
+
+### From upstream
+
+- Modpacks (`.mcmodpack`): share and import as new instances
+- Resource Hub with Mods, Modpacks, Add-ons and Worlds
+- One Import button, a Packages page and a mod config editor
+- CurseForge files install as tracked packages
+- Many UI fixes and six more languages
