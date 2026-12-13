@@ -5,7 +5,7 @@ the GitHub release tagged `v<version>` (.github/workflows/linux-release.yml);
 the native binary's dependencies are added below them automatically. Upstream's
 own changes are in CHANGELOG.md.
 
-## [1.3.1b1-linux] - 2026-12-12
+## [1.3.1-beta.1-linux] - 2026-12-12
 
 ### Changed
 
