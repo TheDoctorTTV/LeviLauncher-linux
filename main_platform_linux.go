@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"log"
 
 	"github.com/liteldev/LeviLauncher/internal/linuxdesktop"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -30,6 +31,18 @@ func platformWindowOptions(o application.WebviewWindowOptions) application.Webvi
 		WebviewGpuPolicy: application.WebviewGpuPolicyAlways,
 	}
 	return o
+}
+
+// platformStartup gives the native binary a desktop entry and icon in
+// ~/.local/share (internal/linuxdesktop/integration.go): on Wayland the
+// taskbar takes the icon from the entry matching the app id, not from the
+// window. The AppImage gets them from AppImage integration instead.
+func platformStartup() {
+	go func() {
+		if err := linuxdesktop.InstallDesktopEntry(linuxProgramName, "LeviLauncher", "Minecraft Bedrock Edition launcher", linuxWindowIcon); err != nil {
+			log.Printf("[desktop] could not install the desktop entry: %v", err)
+		}
+	}()
 }
 
 // showUnixStartupFailureDialog uses whichever dialog tool the desktop has.

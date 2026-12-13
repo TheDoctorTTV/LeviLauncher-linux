@@ -129,6 +129,28 @@ The window is never smaller than 600x400 (`window_fit.go`, shared with
 upstream). A saved or default size larger than the screen's work area is
 shrunk to fit it at startup.
 
+## Desktop entry and icon (native binary)
+
+On Wayland the taskbar and menu icon come from the desktop entry whose name
+matches the window's app id (`levilauncher`, the GTK program name), not from
+the window: the icon Wails sets on the window only works on X11. The AppImage
+carries `build/appimage/levilauncher.desktop` and its icon for AppImage
+integration tools to install; the native binary installs its own at startup
+(`internal/linuxdesktop/integration.go`):
+
+- `~/.local/share/applications/levilauncher.desktop`, with `Exec=` set to the
+  running binary's real path.
+- `~/.local/share/icons/hicolor/{512x512,256x256,128x128}/apps/levilauncher.png`,
+  halved down from the embedded `build/appicon.png` (1024×1024).
+
+The entry is marked `X-LeviLauncher-Managed=true` and records the binary
+(`X-LeviLauncher-Exec`) and icon hash (`X-LeviLauncher-Icon`). A
+`levilauncher.desktop` without the mark is the user's and is left alone. An
+entry written for another copy that still exists is not taken over, so
+running a build from the source tree does not repoint the installed one's
+menu entry. Nothing is written in an AppImage, as root, or with
+`LEVI_NO_DESKTOP_ENTRY=1`.
+
 ## Window title bar
 
 On Linux the window keeps the desktop's own title bar (`main_platform_linux.go`),

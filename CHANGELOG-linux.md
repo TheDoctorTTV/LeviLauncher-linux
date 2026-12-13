@@ -5,6 +5,12 @@ the GitHub release tagged `v<version>` (.github/workflows/linux-release.yml);
 the native binary's dependencies are added below them automatically. Upstream's
 own changes are in CHANGELOG.md.
 
+## [1.3.1-beta.2-linux] - 2026-12-13
+
+### Fixed
+
+- The native binary now shows its icon in the taskbar and app menu (it adds its own menu entry on first start)
+
 ## [1.3.1-beta.1-linux] - 2026-12-12
 
 ### Changed

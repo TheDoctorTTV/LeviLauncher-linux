@@ -293,6 +293,7 @@ func main() {
 	}
 
 	autoLaunchVersion, debugMode := parseUnixArgs(os.Args[1:])
+	platformStartup()
 	// --debug: debug-level launcher logs, Wine's loader messages in each
 	// instance's wine-launch.log, system info and the WebKit renderer check.
 	// The in-window inspector (Ctrl+Shift+I) only works in non-production

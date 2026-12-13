@@ -17,6 +17,9 @@ func setupPlatformDisplay(args []string) []string {
 	return args
 }
 
+// platformStartup has nothing to set up on macOS (see main_platform_linux.go).
+func platformStartup() {}
+
 func platformWindowOptions(o application.WebviewWindowOptions) application.WebviewWindowOptions {
 	return o
 }
