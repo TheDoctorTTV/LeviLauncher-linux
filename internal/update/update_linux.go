@@ -50,7 +50,7 @@ func applyAppImage(ctx context.Context, release githubRelease, res ApplyResult) 
 	}
 
 	sink.Emit(EventAppUpdateStatus, "installing")
-	if err := checkAppImageDownload(staged, asset); err != nil {
+	if err := checkReleaseDownload(staged, asset); err != nil {
 		return res, emitUpdateErrorTo(ctx, "ERR_UPDATE_DOWNLOAD_FAILED", err)
 	}
 	if err := os.Chmod(staged, 0o755); err != nil {
@@ -64,10 +64,10 @@ func applyAppImage(ctx context.Context, release githubRelease, res ApplyResult) 
 	return res, nil
 }
 
-// checkAppImageDownload rejects a download whose size or SHA-256 differs from
+// checkReleaseDownload (AppImage or native binary) rejects a download whose size or SHA-256 differs from
 // what the release lists. Mirrors are used when mirror mode is on, so this is
 // what ties the file to the release.
-func checkAppImageDownload(path string, asset githubReleaseAsset) error {
+func checkReleaseDownload(path string, asset githubReleaseAsset) error {
 	fi, err := os.Stat(path)
 	if err != nil {
 		return err

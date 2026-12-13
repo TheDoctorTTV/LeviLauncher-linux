@@ -499,7 +499,7 @@ func Update(version string) error {
 	}
 	eventsink.From(ctx).Emit(EventAppUpdateStatus, "restarting")
 	if runtime.GOOS == "linux" {
-		err = restartAppImage()
+		err = restartLinux()
 	} else {
 		err = restartProgram(exe)
 	}
@@ -614,7 +614,7 @@ func apply(ctx context.Context, version string, acceptBeta bool) (ApplyResult, e
 	}
 
 	if runtime.GOOS == "linux" {
-		return applyAppImage(ctx, release, res)
+		return applyLinux(ctx, release, res)
 	}
 
 	if runtime.GOOS == "windows" && !utils.CanWriteDir(instDir) {

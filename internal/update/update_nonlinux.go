@@ -7,10 +7,11 @@ import (
 	"errors"
 )
 
-// The AppImage updater is Linux-only (see update_linux.go).
+// The AppImage and native binary updaters are Linux-only (see
+// update_linux.go and update_native_linux.go).
 
-func applyAppImage(context.Context, githubRelease, ApplyResult) (ApplyResult, error) {
-	return ApplyResult{}, errors.New("AppImage updates are Linux-only")
+func applyLinux(context.Context, githubRelease, ApplyResult) (ApplyResult, error) {
+	return ApplyResult{}, errors.New("Linux updates are Linux-only")
 }
 
-func restartAppImage() error { return errors.New("AppImage updates are Linux-only") }
+func restartLinux() error { return errors.New("Linux updates are Linux-only") }

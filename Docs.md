@@ -99,6 +99,24 @@ quay.io/toolbx-images/debian-toolbox:13`.
   instead.
 - `beta: "true"` in `build/config.yml` makes the release a pre-release, which
   only builds with beta set (or beta updates turned on) are offered.
+- Beta versions must be semver: `1.3.1-beta.1-linux`, not `1.3.1b1-linux`. A
+  version that does not parse is skipped by the update check, and a build
+  carrying one never finds an update.
+- Installing an update (`internal/update`):
+  - AppImage (`update_linux.go`): the new AppImage is downloaded beside the
+    running one and renamed over it.
+  - Native binary (`update_native_linux.go`): the release's `levilauncher`
+    asset replaces the running binary (symlinks resolved). In a writable
+    folder (`~/.local/bin`) it is downloaded beside it and renamed over it,
+    with no password. Otherwise (`/usr/local/bin`) it is downloaded to the
+    updates folder and only the last step runs as root:
+    `pkexec install -m 0755 <download> <binary>`, so the desktop's polkit
+    agent asks for the administrator password. Without pkexec, or when the
+    prompt is cancelled, the update stops with `ERR_UPDATE_ADMIN_REQUIRED`.
+  - Both are checked against the size and SHA-256 GitHub lists for the asset
+    (the native binary also for an ELF header) before they replace anything.
+    The running launcher keeps its loaded copy and restarts into the new one
+    with the display options and environment it was started with.
 
 ## Publishing a release
 

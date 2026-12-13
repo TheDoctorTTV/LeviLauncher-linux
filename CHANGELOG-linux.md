@@ -5,6 +5,12 @@ the GitHub release tagged `v<version>` (.github/workflows/linux-release.yml);
 the native binary's dependencies are added below them automatically. Upstream's
 own changes are in CHANGELOG.md.
 
+## [1.3.1-beta.3-linux] - 2026-12-13
+
+### Added
+
+- The native binary can now update itself (asks for your admin password when it's installed in a system folder like /usr/local/bin)
+
 ## [1.3.1-beta.2-linux] - 2026-12-13
 
 ### Fixed
