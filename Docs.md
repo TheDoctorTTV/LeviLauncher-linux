@@ -129,6 +129,25 @@ The window is never smaller than 600x400 (`window_fit.go`, shared with
 upstream). A saved or default size larger than the screen's work area is
 shrunk to fit it at startup.
 
+## Window title bar
+
+On Linux the window keeps the desktop's own title bar (`main_platform_linux.go`),
+unlike Windows, where it is frameless and the frontend draws the window
+buttons. The desktop provides the buttons its user has set up (KDE and
+Cinnamon: minimise, maximise, close; GNOME: close by default), the rounded
+corners and the shadow. The frontend hides its own window buttons and has no
+drag area on Linux (`usesNativeTitleBar` and `dragAreaId` in
+`frontend/src/utils/platform.ts`), so the profile button sits at the far
+right.
+
+On GNOME, COSMIC and tiling compositors the title bar is drawn by GTK itself
+(they do not draw one for GTK 3 apps); on KDE, KWin draws it.
+
+A frameless window was tried and dropped: on Wayland KWin needs to be told
+the window decorates itself (KDE's server-decoration protocol), and once it
+had no frame or shadow, moving it at a fractional scale such as 1.5 left
+lines on screen where its edge had been, and it had no rounded corners.
+
 ## Display backend and WebKit renderer
 
 The launcher picks these itself before GTK starts (`display_linux.go`), and
@@ -144,7 +163,9 @@ and `wails3 task run` all behave alike:
 Launch options (the AppImage's AppRun consumes them; the bare binary takes
 them out of its arguments): `--wayland` or `--x11` force a backend, `--shm`
 hands WebKit's frames over through shared memory instead of DMA-BUF, for
-drivers whose DMA-BUF hand-off fails (blank or frozen window).
+drivers whose DMA-BUF hand-off fails (blank or frozen window). `--x11` on a Wayland
+session (XWayland) implies `--shm`: there the DMA-BUF hand-off fails on
+NVIDIA (`Failed to create GBM buffer`).
 
 Wails sets its defaults in its package `init()`, before `main()` runs, so the
 launcher reads the environment it was started with from `/proc/self/environ`
@@ -152,3 +173,25 @@ launcher reads the environment it was started with from `/proc/self/environ`
 `LEVI_APPRUN_FLAGS` is in it, AppRun has already chosen and nothing is changed.
 With `--debug`, the `[webkit] renderer settings` and `frame hand-off` lines in
 `~/.local/state/LeviLauncher/Logs/startup.log` show the result.
+
+## File pickers
+
+Every file and folder picker, the launcher's and the game's, goes through
+`internal/filedialog`, so it is the desktop's own: KDE's on Plasma, COSMIC's
+on COSMIC, GTK's on GNOME, whatever `xdg-desktop-portal` routes
+`org.freedesktop.impl.portal.FileChooser` to. Wails alone always draws a
+`GtkFileChooserDialog`, which never goes through the portal
+(`GTK_USE_PORTAL=1` does not change that: it only affects
+`GtkFileChooserNative`).
+
+- The frontend calls `src/utils/fileDialog.ts` (`OpenFile`, `SaveFile`, with
+  the same options as Wails' `Dialogs`), which calls the Go `DialogService`.
+  Use it instead of `Dialogs.OpenFile`/`Dialogs.SaveFile` from
+  `@wailsio/runtime`.
+- `filedialog` calls the portal's `FileChooser.OpenFile`/`SaveFile` over the
+  session bus and waits for the request's `Response` signal. When there is no
+  portal, or it is too old for a folder picker (version < 3), it uses Wails'
+  GTK dialog instead and logs a `[filedialog]` line.
+- `LEVI_FILE_DIALOG=gtk` always uses the GTK dialog.
+- The portal's picker is not attached to the launcher's window (no parent
+  handle is passed), so it opens as a window of its own.

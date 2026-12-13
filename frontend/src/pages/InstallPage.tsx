@@ -48,7 +48,8 @@ import {
   type WineBridgeCatalogStatus,
 } from "@/utils/wineBridge";
 import { motion, AnimatePresence } from "framer-motion";
-import { Clipboard, Dialogs, Events } from "@wailsio/runtime";
+import { Clipboard, Events } from "@wailsio/runtime";
+import * as FileDialog from "@/utils/fileDialog";
 import * as minecraft from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
 import {
   CopyVersionDataFromGDK,
@@ -1326,7 +1327,7 @@ export default function InstallPage() {
                         size="sm"
                         onPress={async () => {
                           try {
-                            const paths = await Dialogs.OpenFile({
+                            const paths = await FileDialog.OpenFile({
                               Title: t(
                                 "downloadpage.customappx.modal.1.header",
                               ),

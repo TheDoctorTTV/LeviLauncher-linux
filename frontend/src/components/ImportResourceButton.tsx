@@ -2,7 +2,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Dropdown, Label, toast } from "@heroui/react";
 import { AdaptiveDropdownPopover } from "@/components/AdaptivePopover";
-import { Dialogs } from "@wailsio/runtime";
+import * as FileDialog from "@/utils/fileDialog";
 import { FiChevronDown, FiUploadCloud } from "react-icons/fi";
 import { IMPORT_FILE_PATTERN } from "@/hooks/useResourceImport";
 import { COMPONENT_STYLES } from "@/constants/componentStyles";
@@ -33,7 +33,7 @@ export const ImportResourceButton: React.FC<ImportResourceButtonProps> = ({
 
   const pick = async (folders: boolean) => {
     try {
-      const selection = await Dialogs.OpenFile({
+      const selection = await FileDialog.OpenFile({
         Title: t("common.import_resources"),
         AllowsMultipleSelection: true,
         ...(folders

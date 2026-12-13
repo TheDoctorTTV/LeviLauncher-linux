@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/liteldev/LeviLauncher/internal/filedialog"
 	"github.com/liteldev/LeviLauncher/internal/linuxdesktop"
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 func DefaultHandlers() Handlers {
@@ -31,54 +31,37 @@ func revealPathInFileManager(path string) error {
 	return linuxdesktop.Reveal(path)
 }
 
-// showNativeDialogPlatform answers the game's file pickers with GTK dialogs.
+// showNativeDialogPlatform answers the game's file pickers with the
+// desktop's own picker (xdg-desktop-portal), or GTK when there is none.
 func showNativeDialogPlatform(req DialogRequest) (DialogResult, error) {
-	app := application.Get()
-	if app == nil {
-		return DialogResult{}, errors.New("application is not ready")
-	}
 	exts, allowOther := NormalizeDialogFilters(req.Filters)
-	pattern := ""
+	var filters []filedialog.Filter
 	if len(exts) > 0 {
 		patterns := make([]string, 0, len(exts))
 		for _, ext := range exts {
 			patterns = append(patterns, "*."+strings.TrimPrefix(ext, "."))
 		}
-		pattern = strings.Join(patterns, ";")
+		filters = append(filters, filedialog.Filter{DisplayName: strings.Join(exts, ", "), Pattern: strings.Join(patterns, ";")})
 	}
 	cancelled := DialogResult{Cancelled: true, Paths: []string{}}
 
 	switch req.Kind {
 	case "open", "folder":
-		dialog := app.Dialog.OpenFile().CanCreateDirectories(req.Kind == "folder")
-		if req.Kind == "folder" {
-			dialog.CanChooseFiles(false).CanChooseDirectories(true)
-		} else {
-			dialog.CanChooseFiles(true).CanChooseDirectories(false)
-			if pattern != "" {
-				dialog.AddFilter(strings.Join(exts, ", "), pattern)
-				if allowOther {
-					dialog.AddFilter("All files", "*")
-				}
+		opts := filedialog.OpenOptions{
+			Title:                   req.Title,
+			Directory:               req.InitialDir,
+			CanChooseFiles:          req.Kind == "open",
+			CanChooseDirectories:    req.Kind == "folder",
+			CanCreateDirectories:    req.Kind == "folder",
+			AllowsMultipleSelection: req.Multi && req.Kind == "open",
+		}
+		if req.Kind == "open" && len(filters) > 0 {
+			opts.Filters = filters
+			if allowOther {
+				opts.Filters = append(opts.Filters, filedialog.Filter{DisplayName: "All files", Pattern: "*"})
 			}
 		}
-		if req.Title != "" {
-			dialog.SetTitle(req.Title)
-		}
-		if dir := req.InitialDir; dir != "" {
-			dialog.SetDirectory(dir)
-		}
-		var paths []string
-		var err error
-		if req.Multi && req.Kind == "open" {
-			paths, err = dialog.PromptForMultipleSelection()
-		} else {
-			var path string
-			path, err = dialog.PromptForSingleSelection()
-			if path != "" {
-				paths = []string{path}
-			}
-		}
+		paths, err := filedialog.Open(opts)
 		if err != nil || len(paths) == 0 {
 			return cancelled, nil
 		}
@@ -88,17 +71,13 @@ func showNativeDialogPlatform(req DialogRequest) (DialogResult, error) {
 		if filename != "" && req.DefaultExt != "" && filepath.Ext(filename) == "" {
 			filename += "." + req.DefaultExt
 		}
-		dialog := app.Dialog.SaveFile().CanCreateDirectories(true)
-		if filename != "" {
-			dialog.SetFilename(filename)
-		}
-		if req.InitialDir != "" {
-			dialog.SetDirectory(req.InitialDir)
-		}
-		if pattern != "" {
-			dialog.AddFilter(strings.Join(exts, ", "), pattern)
-		}
-		path, err := dialog.PromptForSingleSelection()
+		path, err := filedialog.Save(filedialog.SaveOptions{
+			Title:                req.Title,
+			Directory:            req.InitialDir,
+			Filename:             filename,
+			CanCreateDirectories: true,
+			Filters:              filters,
+		})
 		if err != nil || path == "" {
 			return cancelled, nil
 		}

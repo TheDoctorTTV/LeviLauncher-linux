@@ -25,7 +25,8 @@ import (
 //
 //	--wayland / --x11  display backend
 //	--shm              WebKit frame hand-off through shared memory instead of
-//	                   DMA-BUF, for drivers whose DMA-BUF hand-off fails
+//	                   DMA-BUF, for drivers whose DMA-BUF hand-off fails;
+//	                   implied by --x11 on a Wayland session (XWayland)
 func setupPlatformDisplay(args []string) []string {
 	rest, backend, shm := splitDisplayFlags(args)
 	for key, value := range displayEnv(initialEnviron(), backend, shm) {
@@ -78,6 +79,13 @@ func displayEnv(initial map[string]string, backend string, shm bool) map[string]
 		}
 	}
 	env["GDK_BACKEND"] = backend
+
+	// X11 on a Wayland session runs under XWayland, where WebKit's DMA-BUF
+	// hand-off fails on NVIDIA ("Failed to create GBM buffer": a blank or
+	// frozen window), so frames go through shared memory as with --shm.
+	if backend == "x11" && waylandSession(initial) {
+		shm = true
+	}
 
 	// WebKit renderer. WebKit draws on the GPU and hands each frame to the
 	// window either as a DMA-BUF (stays on the GPU; fastest) or through shared

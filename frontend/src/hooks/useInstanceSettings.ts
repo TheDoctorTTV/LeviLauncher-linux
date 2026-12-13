@@ -4,7 +4,8 @@ import { toast, useOverlayState } from "@heroui/react";
 import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
-import { Dialogs, Events } from "@wailsio/runtime";
+import { Events } from "@wailsio/runtime";
+import * as FileDialog from "@/utils/fileDialog";
 import * as minecraft from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
 import { GetMods } from "bindings/github.com/liteldev/LeviLauncher/internal/app/modsservice";
 import {
@@ -1847,7 +1848,7 @@ export const useInstanceSettings = () => {
   const openInstanceRestore = React.useCallback(async () => {
     if (!instanceBackupExperimentalEnabled || !targetName) return false;
     try {
-      const selection = await Dialogs.OpenFile({
+      const selection = await FileDialog.OpenFile({
         Title: t("versions.edit.backup.restore.file_picker_title"),
         Filters: [
           {

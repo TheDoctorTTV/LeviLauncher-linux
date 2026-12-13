@@ -758,6 +758,7 @@ func main() {
 			application.NewService(userService),
 			application.NewService(versionService),
 			application.NewService(app.NewDiagnosticsService()),
+			application.NewService(app.NewDialogService()),
 			application.NewService(deepLinkService),
 			application.NewService(app.FileOpens),
 		},

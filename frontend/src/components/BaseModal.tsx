@@ -5,6 +5,7 @@ import {
   type ModalDialogProps,
 } from "@heroui/react";
 import { cn } from "@/utils/cn";
+import { usesNativeTitleBar } from "@/utils/platform";
 
 // Apply widths to Dialog, not the viewport-sized positioning Container.
 export const MODAL_WIDTHS = {
@@ -44,7 +45,7 @@ export const BaseModal = ({
     {backdropProps.isOpen && (
       <div
         aria-hidden="true"
-        className="wails-draggable fixed inset-x-0 top-0 h-14 z-[75]"
+        className={cn(!usesNativeTitleBar() && "wails-draggable", "fixed inset-x-0 top-0 h-14 z-[75]")}
       />
     )}
     <Modal.Backdrop

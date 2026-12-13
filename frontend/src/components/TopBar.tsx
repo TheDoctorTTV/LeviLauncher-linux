@@ -1,5 +1,6 @@
 import { Button, Tooltip } from "@heroui/react";
 import { cn } from "@/utils/cn";
+import { dragAreaId } from "@/utils/platform";
 
 import React from "react";
 import { WindowControls } from "./WindowControls";
@@ -43,7 +44,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <>
       <div
-        id="wails-draggable"
+        id={dragAreaId()}
         className="fixed top-0 right-0 left-0 h-14 z-[60] flex items-center justify-between pr-4"
       >
         <div className="flex items-center gap-2 overflow-hidden">

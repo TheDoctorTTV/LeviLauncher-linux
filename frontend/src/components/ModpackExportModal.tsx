@@ -13,7 +13,8 @@ import {
   TextField,
   toast,
 } from "@heroui/react";
-import { Dialogs, Events } from "@wailsio/runtime";
+import { Events } from "@wailsio/runtime";
+import * as FileDialog from "@/utils/fileDialog";
 import { FaBoxOpen } from "react-icons/fa6";
 import {
   ExportModpack,
@@ -127,7 +128,7 @@ export const ModpackExportModal: React.FC<ModpackExportModalProps> = ({
     let output = "";
     try {
       output = String(
-        (await Dialogs.SaveFile({
+        (await FileDialog.SaveFile({
           Title: t("modpack.export.save_title"),
           Filename: modpackFileName(name, version),
           CanCreateDirectories: true,

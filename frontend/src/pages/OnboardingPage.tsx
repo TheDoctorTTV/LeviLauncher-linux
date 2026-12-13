@@ -33,7 +33,7 @@ import {
   CanWriteToDir,
 } from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
 import { normalizeLanguage } from "@/utils/i18nUtils";
-import { Dialogs } from "@wailsio/runtime";
+import * as FileDialog from "@/utils/fileDialog";
 import { LuHardDrive, LuLanguages } from "react-icons/lu";
 
 import { AdaptiveDropdownPopover } from "@/components/AdaptivePopover";
@@ -291,7 +291,7 @@ export default function OnboardingPage() {
                               if (baseRoot) {
                                 options.Directory = baseRoot;
                               }
-                              const result = await Dialogs.OpenFile(options);
+                              const result = await FileDialog.OpenFile(options);
                               if (Array.isArray(result) && result.length > 0) {
                                 setNewBaseRoot(result[0]);
                               } else if (typeof result === "string" && result) {

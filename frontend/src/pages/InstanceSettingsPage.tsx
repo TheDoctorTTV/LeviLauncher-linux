@@ -21,7 +21,7 @@ import {
 
 import { cn } from "@/utils/cn";
 
-import { Dialogs } from "@wailsio/runtime";
+import * as FileDialog from "@/utils/fileDialog";
 import { UnifiedModal } from "@/components/UnifiedModal";
 import { ErrorDetail } from "@/components/ErrorDetail";
 import { splitErrorResult } from "@/utils/errorDetail";
@@ -477,7 +477,7 @@ export default function InstanceSettingsPage() {
                         className="relative h-24 w-24 rounded-2xl overflow-hidden bg-surface-secondary flex items-center justify-center border border-border cursor-pointer group transition-all hover:scale-105 hover:shadow-lg"
                         onClick={async () => {
                           try {
-                            const paths = await Dialogs.OpenFile({
+                            const paths = await FileDialog.OpenFile({
                               Title: t("versions.logo.title"),
                               Filters: [
                                 {

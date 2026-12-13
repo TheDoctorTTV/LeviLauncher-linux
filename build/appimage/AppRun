@@ -62,6 +62,13 @@ if [ -z "$backend" ]; then
 fi
 export GDK_BACKEND="$backend"
 
+# X11 on a Wayland session runs under XWayland, where WebKit's DMA-BUF
+# hand-off fails on NVIDIA ("Failed to create GBM buffer": a blank or frozen
+# window), so frames go through shared memory as with --shm.
+if [ "$backend" = x11 ] && { [ -n "${WAYLAND_DISPLAY:-}" ] || { [ "${XDG_SESSION_TYPE:-}" = wayland ] && [ -z "${DISPLAY:-}" ]; }; }; then
+	renderer=shm
+fi
+
 # WebKit renderer. WebKit draws the page on the GPU and passes each frame to
 # the window in one of two ways:
 #   default  DMA-BUF: the frame stays on the GPU. Fastest.

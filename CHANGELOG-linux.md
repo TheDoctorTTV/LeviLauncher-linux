@@ -5,6 +5,18 @@ the GitHub release tagged `v<version>` (.github/workflows/linux-release.yml);
 the native binary's dependencies are added below them automatically. Upstream's
 own changes are in CHANGELOG.md.
 
+## [1.3.1b1-linux] - 2026-12-12
+
+### Changed
+
+- File pickers now open your desktop's own picker (Dolphin on Plasma, and so on)
+- The window uses your desktop's title bar and buttons.
+- The Wine settings call DLSS "NVIDIA DLSS" instead of "MetalFX Temporal upscaling"
+
+### Fixed
+
+- `--x11` on a Wayland session no longer shows a blank window on NVIDIA
+
 ## [1.3.0-linux] - 2026-12-12
 
 The first full (non-beta) release of LeviLauncher for Linux.

@@ -1,6 +1,7 @@
 import React from "react";
 import { Button, Input, Label, ListBox, Select, Spinner, Switch, TextField, toast } from "@heroui/react";
-import { Dialogs, System } from "@wailsio/runtime";
+import { System } from "@wailsio/runtime";
+import * as FileDialog from "@/utils/fileDialog";
 import { useTranslation } from "react-i18next";
 import { LuChevronDown, LuCircleAlert } from "react-icons/lu";
 import {
@@ -124,11 +125,10 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
     if (!settings) return;
     setError("");
     try {
-      const selected = await Dialogs.OpenFile({
+      const selected = await FileDialog.OpenFile({
         Title: t(`settings.wine.${field}`),
         CanChooseFiles: field !== "prefix",
         CanChooseDirectories: field !== "executable",
-        TreatsFilePackagesAsDirectories: false,
         ShowHiddenFiles: true,
         AllowsMultipleSelection: false,
       });
@@ -401,7 +401,7 @@ export function WineSettings({ locked, onLoaded }: { locked: boolean; onLoaded: 
                 )}
                 {!!settings.enableRayTracing && switchRow(
                   "dlss",
-                  "settings.wine.dlss",
+                  "settings.wine.linux_dlss",
                   "settings.wine.linux_dlss_desc",
                   !!settings.enableDlss,
                   false,

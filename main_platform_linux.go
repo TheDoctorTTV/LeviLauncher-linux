@@ -17,10 +17,13 @@ var linuxWindowIcon []byte
 
 var webviewReadyEvent = events.Linux.WindowLoadFinished
 
-// platformWindowOptions makes the window frameless as on Windows: the
-// frontend's top bar draws the window controls and is the drag area.
+// platformWindowOptions keeps the desktop's own title bar on Linux (unlike
+// Windows, where the window is frameless): the desktop draws the window
+// buttons, rounded corners and shadow, and the frontend hides its own
+// (usesNativeTitleBar in frontend/src/utils/platform.ts). A frameless window
+// lost KWin's shadow, which at fractional scales left lines on screen where
+// its edge had been when it was moved.
 func platformWindowOptions(o application.WebviewWindowOptions) application.WebviewWindowOptions {
-	o.Frameless = true
 	o.Linux = application.LinuxWindow{
 		Icon:             linuxWindowIcon,
 		// WebKitGTK treats on-demand as always and warns that it is deprecated.

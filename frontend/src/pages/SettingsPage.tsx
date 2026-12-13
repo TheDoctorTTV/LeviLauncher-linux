@@ -64,7 +64,8 @@ import {
   GetInstallerDir,
   GetVersionsDir,
 } from "bindings/github.com/liteldev/LeviLauncher/internal/app/versionservice";
-import { Browser, Dialogs } from "@wailsio/runtime";
+import { Browser } from "@wailsio/runtime";
+import * as FileDialog from "@/utils/fileDialog";
 import { useDiagnostics } from "@/utils/DiagnosticsContext";
 import { faqIndexUrl } from "@/utils/troubleshoot";
 import { WineSettingsPanel } from "@/components/WineSettingsPanel";
@@ -690,7 +691,7 @@ export const SettingsPage: React.FC = () => {
                                     }
                                     console.log(options);
                                     const result =
-                                      await Dialogs.OpenFile(options);
+                                      await FileDialog.OpenFile(options);
                                     if (
                                       Array.isArray(result) &&
                                       result.length > 0
@@ -2139,7 +2140,7 @@ export const SettingsPage: React.FC = () => {
                               size="sm"
                               onPress={async () => {
                                 try {
-                                  const result = await Dialogs.OpenFile({
+                                  const result = await FileDialog.OpenFile({
                                     Title: t(
                                       "settings.appearance.select_image",
                                     ),

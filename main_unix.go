@@ -394,6 +394,7 @@ func main() {
 			application.NewService(user),
 			application.NewService(versions),
 			application.NewService(app.NewDiagnosticsService()),
+			application.NewService(app.NewDialogService()),
 			application.NewService(deepLinks),
 			application.NewService(app.FileOpens),
 		},

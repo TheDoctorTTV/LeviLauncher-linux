@@ -1,5 +1,6 @@
 import { Button, Dropdown, Label, Tooltip } from "@heroui/react";
 import { cn } from "@/utils/cn";
+import { dragAreaId } from "@/utils/platform";
 
 import React from "react";
 import { useLocation } from "react-router-dom";
@@ -110,7 +111,7 @@ export const GlobalNavbar: React.FC<GlobalNavbarProps> = ({
 
   return (
     <div
-      id="wails-draggable"
+      id={dragAreaId()}
       className="fixed top-0 left-0 right-0 z-50 flex justify-center"
     >
       <div
