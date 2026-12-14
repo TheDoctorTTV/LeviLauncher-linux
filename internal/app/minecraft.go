@@ -31,6 +31,7 @@ import (
 	"github.com/liteldev/LeviLauncher/internal/registry"
 	"github.com/liteldev/LeviLauncher/internal/resourcemeta"
 	"github.com/liteldev/LeviLauncher/internal/storage"
+	"github.com/liteldev/LeviLauncher/internal/systheme"
 	"github.com/liteldev/LeviLauncher/internal/types"
 	"github.com/liteldev/LeviLauncher/internal/update"
 	"github.com/liteldev/LeviLauncher/internal/utils"
@@ -659,6 +660,13 @@ func (a *Minecraft) CanWriteToDir(path string) bool { return mcservice.CanWriteT
 
 func (a *Minecraft) GetSunTimes() mcservice.SunTimes {
 	return mcservice.GetSunTimes()
+}
+
+// GetSystemColorScheme is the desktop's light/dark preference for the
+// "Follow system" theme mode: "dark", "light", or "" when unknown (see
+// internal/systheme). Changes arrive as the systheme.Event event.
+func (a *Minecraft) GetSystemColorScheme() string {
+	return systheme.Current()
 }
 
 func (a *Minecraft) ListMinecraftProcesses() []types.ProcessInfo {

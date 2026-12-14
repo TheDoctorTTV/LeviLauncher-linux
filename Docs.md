@@ -235,3 +235,34 @@ on COSMIC, GTK's on GNOME, whatever `xdg-desktop-portal` routes
 - `LEVI_FILE_DIALOG=gtk` always uses the GTK dialog.
 - The portal's picker is not attached to the launcher's window (no parent
   handle is passed), so it opens as a window of its own.
+
+## System theme ("Follow system")
+
+Settings → Personalization → Theme → Follow system follows the desktop's
+light/dark preference live.
+
+On Linux the web view's `prefers-color-scheme` cannot be trusted for this:
+WebKitGTK takes it from GTK3's `gtk-application-prefer-dark-theme`, which GTK3
+on Wayland reads once from `~/.config/gtk-3.0/settings.ini` at startup and never
+updates. So the launcher reads the desktop portal instead.
+
+```
+desktop (Plasma, GNOME, COSMIC…)
+  └─ portal: org.freedesktop.appearance color-scheme  (0 none, 1 dark, 2 light)
+       ├─ Settings.ReadOne/Read ──► systheme.Current() ──► GetSystemColorScheme()
+       └─ SettingChanged signal ──► systheme.Watch() ──► "system-theme-changed" event
+                                                              │
+                                     useThemeManager ("system" mode) ◄─┘
+```
+
+- `internal/systheme` reads the setting (`ReadOne`, falling back to `Read` on
+  older portals) and watches its `SettingChanged` signal on a session-bus
+  connection of its own, started in `main_unix.go`. Repeated values (KDE sends
+  each change more than once) are dropped.
+- The frontend (`src/utils/useThemeManager.ts`) asks for the current value when
+  "Follow system" is selected and listens for `system-theme-changed`.
+- When the portal is missing or reports no preference (`""`), for example on
+  LXQt, or Xfce without `color-scheme` set, the frontend falls back to
+  `prefers-color-scheme`.
+- Check what the desktop sends:
+  `gdbus monitor --session --dest org.freedesktop.portal.Desktop | grep -A2 color-scheme`

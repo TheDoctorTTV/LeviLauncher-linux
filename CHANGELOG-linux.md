@@ -5,6 +5,24 @@ the GitHub release tagged `v<version>` (.github/workflows/linux-release.yml);
 the native binary's dependencies are added below them automatically. Upstream's
 own changes are in CHANGELOG.md.
 
+## [1.3.1-linux] - 2026-12-13
+
+### Added
+
+- The native binary can now update itself (asks for your admin password when it's installed in a system folder like /usr/local/bin)
+
+### Changed
+
+- File pickers now open your desktop's own picker (Dolphin on Plasma, and so on)
+- The window uses your desktop's title bar and buttons.
+- The Wine settings call DLSS "NVIDIA DLSS" instead of "MetalFX Temporal upscaling"
+
+### Fixed
+
+- Follow system theme now follows your desktop's light/dark mode, and switches live when you change it.
+- The native binary now shows its icon in the taskbar and app menu (it adds its own menu entry on first start)
+- `--x11` on a Wayland session no longer shows a blank window on NVIDIA
+
 ## [1.3.1-beta.3-linux] - 2026-12-13
 
 ### Added

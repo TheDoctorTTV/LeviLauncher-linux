@@ -1,6 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { useTheme } from "next-themes";
+import { Events, System } from "@wailsio/runtime";
 import * as minecraft from "bindings/github.com/liteldev/LeviLauncher/internal/app/minecraft";
+
+/** The desktop's preference from the backend (internal/systheme); "" is unknown. */
+type SystemScheme = "dark" | "light" | "";
+const SYSTEM_THEME_EVENT = "system-theme-changed";
 
 export type ThemeMode = "light" | "dark" | "schedule" | "auto" | "system";
 
@@ -48,6 +53,28 @@ export const useThemeManager = () => {
   });
 
   const [isThemeOverridden, setIsThemeOverridden] = useState(false);
+
+  // On Linux, "Follow system" uses the desktop portal's preference: WebKitGTK's
+  // prefers-color-scheme comes from GTK3, which on Wayland reads it once at
+  // startup and misses later changes. "" falls back to prefers-color-scheme.
+  const [systemScheme, setSystemScheme] = useState<SystemScheme>("");
+
+  useEffect(() => {
+    if (themeMode !== "system" || !System.IsLinux()) return;
+    let active = true;
+    Promise.resolve((minecraft as any).GetSystemColorScheme?.())
+      .then((scheme?: SystemScheme) => {
+        if (active) setSystemScheme(scheme || "");
+      })
+      .catch(() => {});
+    const off = Events.On(SYSTEM_THEME_EVENT, (event) => {
+      setSystemScheme((event.data as SystemScheme) || "");
+    });
+    return () => {
+      active = false;
+      off();
+    };
+  }, [themeMode]);
 
   // Sunrise/sunset are computed locally by the backend (no network access).
   const fetchSunTimes = useCallback(async () => {
@@ -124,9 +151,13 @@ export const useThemeManager = () => {
         targetTheme = "dark";
       }
     } else if (themeMode === "system") {
-      targetTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
+      if (systemScheme) {
+        targetTheme = systemScheme;
+      } else {
+        targetTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
+      }
     } else if (themeMode === "light" || themeMode === "dark") {
       targetTheme = themeMode;
     }
@@ -139,6 +170,7 @@ export const useThemeManager = () => {
     scheduleStart,
     scheduleEnd,
     sunTimes,
+    systemScheme,
     isThemeOverridden,
     theme,
     setTheme,

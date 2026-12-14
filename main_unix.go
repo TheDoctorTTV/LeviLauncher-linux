@@ -30,6 +30,7 @@ import (
 	"github.com/liteldev/LeviLauncher/internal/launch"
 	"github.com/liteldev/LeviLauncher/internal/oslang"
 	"github.com/liteldev/LeviLauncher/internal/sysinfo"
+	"github.com/liteldev/LeviLauncher/internal/systheme"
 	"github.com/liteldev/LeviLauncher/internal/types"
 	"github.com/liteldev/LeviLauncher/internal/update"
 	"github.com/liteldev/LeviLauncher/internal/versionlaunch"
@@ -567,6 +568,11 @@ func main() {
 		log.Printf("Game account bridge unavailable: %v", err)
 	} else {
 		defer broker.Close()
+	}
+	if stopThemeWatch, err := systheme.Watch(func(scheme string) { a.Event.Emit(systheme.Event, scheme) }); err != nil {
+		log.Printf("System theme watch unavailable: %v", err)
+	} else {
+		defer stopThemeWatch()
 	}
 	if consoleBroker, err := gameconsole.Start(); err != nil {
 		log.Printf("Game console bridge unavailable: %v", err)
