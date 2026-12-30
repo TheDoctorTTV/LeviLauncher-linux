@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,6 +21,7 @@ import {
   type ResourcePackage,
   curseForgeProjectOf,
   indexMetas,
+  contentPathKey,
   metaKey,
   parseResourceMetas,
   resourceFromMod,
@@ -58,15 +60,6 @@ const ResourcePackagesContext = createContext<ResourcePackagesValue>({
   packageFor: () => undefined,
   packageForPath: () => undefined,
 });
-
-// normalizePath compares folders whatever their separators and case (the
-// game's folders are on Windows).
-const normalizePath = (path: string) =>
-  String(path || "")
-    .trim()
-    .replace(/\\/g, "/")
-    .replace(/\/+$/, "")
-    .toLowerCase();
 
 const KINDS = new Set<ResourceContentKind>([
   "behavior",
@@ -134,6 +127,7 @@ export const ResourcePackagesProvider: React.FC<{
   const [loading, setLoading] = useState(false);
   // seq drops the results of a load a later one replaced.
   const seq = useRef(0);
+  const activeInstance = useRef(instanceName);
   // metaRequest is the last request for descriptions, by the instance and
   // package ids it asked for: reading the same packages again shares it.
   const metaRequest = useRef<{ key: string; promise: Promise<ResourceMeta[]> } | null>(null);
@@ -141,6 +135,7 @@ export const ResourcePackagesProvider: React.FC<{
   const refresh = useCallback(
     async (options?: { markets?: boolean }) => {
       const name = String(instanceName || "").trim();
+      if (instanceName !== activeInstance.current) return;
       const mine = ++seq.current;
       if (!name) {
         setPackages([]);
@@ -183,12 +178,14 @@ export const ResourcePackagesProvider: React.FC<{
     [instanceName],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    activeInstance.current = instanceName;
+    setLoading(false);
     setPackages([]);
     setMetas([]);
     metaRequest.current = null;
     void refresh();
-  }, [refresh]);
+  }, [instanceName, refresh]);
 
   const metaIndex = useMemo(() => indexMetas(metas), [metas]);
   const metaFor = useCallback(
@@ -208,7 +205,7 @@ export const ResourcePackagesProvider: React.FC<{
   const index = useMemo(() => {
     const dirs: { dir: string; pkg: InstalledPackageInfo }[] = [];
     for (const pkg of packages) {
-      for (const c of pkg.content) dirs.push({ dir: normalizePath(c.path), pkg });
+      for (const c of pkg.content) dirs.push({ dir: contentPathKey(c.path), pkg });
     }
     // Longest folders first, so a nested folder matches its own package.
     dirs.sort((a, b) => b.dir.length - a.dir.length);
@@ -217,7 +214,7 @@ export const ResourcePackagesProvider: React.FC<{
 
   const packageForPath = useCallback(
     (path: string) => {
-      const p = normalizePath(path);
+      const p = contentPathKey(path);
       if (!p) return undefined;
       return index.find(({ dir }) => p === dir || p.startsWith(`${dir}/`))?.pkg;
     },

@@ -13,8 +13,7 @@ import (
 	"github.com/liteldev/LeviLauncher/internal/apppath"
 	"github.com/liteldev/LeviLauncher/internal/modindex"
 	"github.com/liteldev/LeviLauncher/internal/mods"
-	"github.com/liteldev/LeviLauncher/internal/pkgcore/pkgmodel"
-	pkgref "github.com/liteldev/LeviLauncher/internal/pkgcore/ref"
+	"github.com/LiteLDev/lip/sdk/go/ids"
 	"github.com/liteldev/LeviLauncher/internal/pkgmgr"
 	"github.com/liteldev/LeviLauncher/internal/types"
 	"github.com/liteldev/LeviLauncher/internal/utils"
@@ -127,6 +126,12 @@ func canonicalizePackageIdentifier(identifier string) packageIdentifierParts {
 	}
 
 	parts := strings.FieldsFunc(normalized, func(r rune) bool { return r == '/' })
+	if strings.HasPrefix(strings.ToLower(normalized), "levimc.internal/") {
+		if len(parts) != 3 || strings.Join(parts, "/") != normalized || contentPackageType(normalized) == "" {
+			return packageIdentifierParts{}
+		}
+		return packageIdentifierParts{base: normalized, variant: variant, named: named}
+	}
 	if len(parts) == 2 {
 		return packageIdentifierParts{base: strings.Join(parts, "/"), variant: variant, named: named}
 	}
@@ -147,7 +152,7 @@ func buildPackageRequest(identifier string) (packageRequest, bool) {
 		id := "curseforge.com/" + parts.base[len("curseforge.com/"):]
 		return packageRequest{identifier: id, packageID: id, requestRef: id, named: true}, parts.variant == ""
 	}
-	if pkgmodel.ContentType(parts.base) != "" {
+	if isContentPackageID(parts.base) {
 		// A content package of levimc.internal is named by its full id; it
 		// has only the variant "".
 		return packageRequest{identifier: parts.base, packageID: parts.base, requestRef: parts.base, named: true},
@@ -198,9 +203,30 @@ func choosePackageVariant(ctx context.Context, packageID, version string) (varia
 // modindex.InstallVariant), so that is asked for, and orNoLabel lets
 // pkgRunSwitching fall back to the variant when the release has no such
 // label.
+func contentPackageType(id string) string {
+	lower := strings.ToLower(id)
+	rest, ok := strings.CutPrefix(lower, "levimc.internal/")
+	if !ok {
+		return ""
+	}
+	typ, key, ok := strings.Cut(rest, "/")
+	if !ok || key == "" || strings.Contains(key, "/") {
+		return ""
+	}
+	switch typ {
+	case "mcmod", "mcpack", "mcaddon", "mcworld":
+		return typ
+	}
+	return ""
+}
+
+func isContentPackageID(id string) bool {
+	return contentPackageType(id) != ""
+}
+
 func pkgInstallRef(d *modindex.Detail, packageID, version, variant string) (ref string, orNoLabel bool) {
 	request, fallback := modindex.InstallVariant(d, version, variant)
-	return pkgref.Identity(packageID, request), fallback
+	return ids.Identity(packageID, request), fallback
 }
 
 // packageStateFor returns the installed package with req's package id,
@@ -247,7 +273,7 @@ func pkgRoleCanonical(variant string) (string, bool) {
 	if variant == pkgClientVariant {
 		return "", true
 	}
-	if rest, ok := strings.CutPrefix(variant, pkgClientVariant+"_"); ok && pkgref.IsValidVariant(rest) {
+	if rest, ok := strings.CutPrefix(variant, pkgClientVariant+"_"); ok && ids.IsValidVariant(rest) {
 		return rest, true
 	}
 	return "", false
@@ -270,7 +296,7 @@ func pkgSwitchedIdentity(err error, pkg, packageRef string, orNoLabel bool) stri
 	id, variant, _ := strings.Cut(packageRef, "#")
 	if canonical, ok := pkgRoleCanonical(variant); ok {
 		if pkgmgr.IsClientVariantNotInPackageToml(err) || orNoLabel && pkgmgr.IsClientVariantNotInToothJSON(err) {
-			return pkgref.Identity(id, canonical)
+			return ids.Identity(id, canonical)
 		}
 		return ""
 	}
@@ -279,7 +305,7 @@ func pkgSwitchedIdentity(err error, pkg, packageRef string, orNoLabel bool) stri
 		if variant != "" {
 			role += "_" + variant
 		}
-		return pkgref.Identity(id, role)
+		return ids.Identity(id, role)
 	}
 	return ""
 }
@@ -638,6 +664,9 @@ func UninstallPackage(ctx context.Context, targetName string, identifier string)
 	}
 
 	targetDir, errCode := pkgResolveTargetDir(targetName)
+	if typ := contentPackageType(req.packageID); errCode == "ERR_UWP_UNSUPPORTED_FEATURE" && typ != "" && typ != "mcmod" {
+		targetDir, errCode = contentTargetDir(targetName)
+	}
 	if errCode != "" {
 		return errCode
 	}
@@ -705,6 +734,10 @@ func GetPackageInstallState(ctx context.Context, targetName string, identifier s
 // names, as without install records.
 func GetInstalledPackageStates(ctx context.Context, targetName string) []types.PackageInstallStateEntry {
 	targetDir, errCode := pkgResolveTargetDir(targetName)
+	if errCode == "ERR_UWP_UNSUPPORTED_FEATURE" {
+		// UWP has no mods, but its imported packs and worlds have owners.
+		targetDir, errCode = contentTargetDir(targetName)
+	}
 	if errCode != "" {
 		return []types.PackageInstallStateEntry{}
 	}

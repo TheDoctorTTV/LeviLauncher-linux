@@ -3,7 +3,6 @@ package mcservice
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -32,6 +31,13 @@ func mkdirs(t *testing.T, dirs ...string) {
 	}
 }
 
+func optStrVal(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
 func TestBedrockLayoutForIsolatedGDKInstance(t *testing.T) {
 	workDir := t.TempDir()
 	roots := isolatedRoots(workDir)
@@ -39,8 +45,8 @@ func TestBedrockLayoutForIsolatedGDKInstance(t *testing.T) {
 	mkdirs(t, filepath.Join(worlds, "abc"), filepath.Join(worlds, "def"), filepath.Join(roots.UsersRoot, "Shared"))
 
 	layout := bedrockLayoutFor(workDir, roots, "1.26.10.0", "")
-	if layout.Unavailable != "" {
-		t.Fatalf("unavailable: %s", layout.Unavailable)
+	if optStrVal(layout.UnavailableReason) != "" {
+		t.Fatalf("unavailable: %s", optStrVal(layout.UnavailableReason))
 	}
 	const com = "Minecraft Bedrock/Users/Shared/games/com.mojang"
 	if layout.BehaviorPacks != com+"/behavior_packs" || layout.ResourcePacks != com+"/resource_packs" ||
@@ -48,15 +54,10 @@ func TestBedrockLayoutForIsolatedGDKInstance(t *testing.T) {
 		t.Errorf("packs: %+v", layout)
 	}
 	if layout.Worlds != "Minecraft Bedrock/Users/123/games/com.mojang/minecraftWorlds" {
-		t.Errorf("worlds: %q (%s)", layout.Worlds, layout.WorldsUnavailable)
+		t.Errorf("worlds: %q (%s)", layout.Worlds, optStrVal(layout.WorldsUnavailableReason))
 	}
-	targets, err := layout.TargetWorlds(workDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{layout.Worlds + "/abc", layout.Worlds + "/def"}
-	if !reflect.DeepEqual(targets, want) {
-		t.Errorf("targets %v, want %v", targets, want)
+	if len(layout.TargetWorlds) != 0 {
+		t.Errorf("targets %v, want empty so existing worlds are not modified", layout.TargetWorlds)
 	}
 }
 
@@ -66,8 +67,8 @@ func TestBedrockLayoutForOldGameHasNoSkinPacks(t *testing.T) {
 	if layout.SkinPacks != "" {
 		t.Errorf("skin packs %q", layout.SkinPacks)
 	}
-	if layout.Worlds != "" || !strings.Contains(layout.WorldsUnavailable, "player profile") {
-		t.Errorf("worlds without a player: %q %q", layout.Worlds, layout.WorldsUnavailable)
+	if layout.Worlds != "" || !strings.Contains(optStrVal(layout.WorldsUnavailableReason), "player profile") {
+		t.Errorf("worlds without a player: %q %q", layout.Worlds, optStrVal(layout.WorldsUnavailableReason))
 	}
 }
 
@@ -79,10 +80,9 @@ func TestBedrockLayoutForSeveralPlayersUsesSignedInAccount(t *testing.T) {
 	defer func() { signedInPackageGamertag = saved }()
 
 	signedInPackageGamertag = func() string { return "" }
-	if layout := bedrockLayoutFor(workDir, roots, "1.21.0", ""); layout.Worlds != "" || layout.WorldsUnavailable == "" {
+	if layout := bedrockLayoutFor(workDir, roots, "1.21.0", ""); layout.Worlds != "" || optStrVal(layout.WorldsUnavailableReason) == "" {
 		t.Errorf("several players and no account: %+v", layout)
 	}
-	// The player an import names wins.
 	if layout := bedrockLayoutFor(workDir, roots, "1.21.0", "222"); layout.Worlds !=
 		"Minecraft Bedrock/Users/222/games/com.mojang/minecraftWorlds" {
 		t.Errorf("player 222: %+v", layout)
@@ -97,8 +97,8 @@ func TestBedrockLayoutForNotIsolatedInstanceIsShared(t *testing.T) {
 	worlds := filepath.Join(roots.UsersRoot, "123", "games", "com.mojang", "minecraftWorlds")
 	mkdirs(t, filepath.Join(worlds, "w"))
 	layout := bedrockLayoutFor(workDir, roots, "1.26.10.0", "")
-	if layout.Unavailable != "" {
-		t.Fatalf("unavailable: %s", layout.Unavailable)
+	if optStrVal(layout.UnavailableReason) != "" {
+		t.Fatalf("unavailable: %s", optStrVal(layout.UnavailableReason))
 	}
 	abs := func(p string) string { return filepath.ToSlash(p) }
 	if layout.BehaviorPacks != abs(roots.BehaviorPacks) || layout.ResourcePacks != abs(roots.ResourcePacks) ||
@@ -106,11 +106,10 @@ func TestBedrockLayoutForNotIsolatedInstanceIsShared(t *testing.T) {
 		t.Errorf("packs: %+v", layout)
 	}
 	if layout.Worlds != abs(worlds) {
-		t.Errorf("worlds: %q (%s)", layout.Worlds, layout.WorldsUnavailable)
+		t.Errorf("worlds: %q (%s)", layout.Worlds, optStrVal(layout.WorldsUnavailableReason))
 	}
-	targets, _ := layout.TargetWorlds(workDir)
-	if !reflect.DeepEqual(targets, []string{abs(filepath.Join(worlds, "w"))}) {
-		t.Errorf("targets %v", targets)
+	if len(layout.TargetWorlds) != 0 {
+		t.Errorf("targets %v, want empty so existing worlds are not modified", layout.TargetWorlds)
 	}
 }
 
@@ -123,13 +122,12 @@ func TestBedrockLayoutForUWPInstance(t *testing.T) {
 		SkinPacks: filepath.Join(com, "skin_packs")}
 	mkdirs(t, filepath.Join(roots.Worlds, "a"))
 	layout := bedrockLayoutFor(workDir, roots, "1.21.0", "")
-	if layout.Unavailable != "" || layout.Worlds != filepath.ToSlash(roots.Worlds) ||
+	if optStrVal(layout.UnavailableReason) != "" || layout.Worlds != filepath.ToSlash(roots.Worlds) ||
 		layout.BehaviorPacks != filepath.ToSlash(roots.BehaviorPacks) || layout.SkinPacks != "" {
 		t.Fatalf("layout %+v", layout)
 	}
-	targets, _ := layout.TargetWorlds(workDir)
-	if !reflect.DeepEqual(targets, []string{filepath.ToSlash(filepath.Join(roots.Worlds, "a"))}) {
-		t.Errorf("targets %v", targets)
+	if len(layout.TargetWorlds) != 0 {
+		t.Errorf("targets %v, want empty so existing worlds are not modified", layout.TargetWorlds)
 	}
 }
 

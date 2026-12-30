@@ -5,7 +5,6 @@ import { useNavigate, useLocation } from "react-router-dom";
 import {
   CacheClean,
   GetAppVersion,
-  CheckUpdate,
   GetLanguageNames,
   GetBaseRoot,
   GetDisableDiscordRPC,
@@ -43,6 +42,7 @@ import { useThemeManager, ThemeMode } from "@/utils/useThemeManager";
 import { ROUTES } from "@/constants/routes";
 import { usePackageTaskConsole } from "@/utils/PackageTaskConsoleContext";
 import { useCurrentBackground } from "@/utils/BackgroundContext";
+import { useAppUpdate } from "@/utils/AppUpdateContext";
 import { clampNumber } from "@/utils/backgroundAppearance";
 import { usesWine } from "@/utils/platform";
 
@@ -52,15 +52,17 @@ export const useSettings = (i18n: { language: string }) => {
   const currentBackground = useCurrentBackground();
   const navigate = useNavigate();
   const { runWithPackageTask } = usePackageTaskConsole();
+  const appUpdate = useAppUpdate();
   const location = useLocation();
 
-  // App version / update
+  // App version / update (synced with global AppUpdateContext)
   const [appVersion, setAppVersion] = useState("");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [updating, setUpdating] = useState(false);
-  const [newVersion, setNewVersion] = useState("");
-  const [hasUpdate, setHasUpdate] = useState(false);
-  const [changelog, setChangelog] = useState<string>("");
+  const updating =
+    appUpdate.phase === "downloading" || appUpdate.phase === "applying";
+  const newVersion = appUpdate.version;
+  const hasUpdate = appUpdate.hasUpdate;
+  const changelog = appUpdate.body;
 
   // Language
   const [langNames, setLangNames] = useState<Array<types.LanguageJson>>([]);
@@ -410,24 +412,17 @@ export const useSettings = (i18n: { language: string }) => {
   const onCheckUpdate = async () => {
     setCheckingUpdate(true);
     try {
-      const res = await CheckUpdate();
-      setHasUpdate(res.isUpdate);
-      setNewVersion(res.version || "");
-      try {
-        const body = (res as any)?.body || "";
-        setChangelog(String(body || ""));
-      } catch {}
+      await appUpdate.checkUpdate({ manual: true });
     } finally {
       setCheckingUpdate(false);
     }
   };
 
   const onUpdate = async () => {
-    setUpdating(true);
-    try {
-      navigate(ROUTES.updating, { replace: true });
-    } finally {
-      setUpdating(false);
+    if (appUpdate.phase === "ready") {
+      await appUpdate.applyUpdate();
+    } else {
+      await appUpdate.startDownload();
     }
   };
 
@@ -634,6 +629,9 @@ export const useSettings = (i18n: { language: string }) => {
     appVersion,
     checkingUpdate,
     updating,
+    updatePhase: appUpdate.phase,
+    updatePercent: appUpdate.percent,
+    onCancelUpdateDownload: appUpdate.cancelDownload,
     newVersion,
     hasUpdate,
     changelog,

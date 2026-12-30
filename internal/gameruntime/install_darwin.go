@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
+	lipconfig "github.com/LiteLDev/lip/sdk/go/config"
 	"github.com/liteldev/LeviLauncher/internal/apppath"
 	"github.com/liteldev/LeviLauncher/internal/fsx"
-	"github.com/liteldev/LeviLauncher/internal/pkgcore/fetch"
 	"github.com/liteldev/LeviLauncher/internal/types"
 )
 
@@ -145,8 +145,10 @@ func fetchReleaseSHA256(ctx context.Context, release types.WineRuntimeRelease, d
 	}
 	candidates := make([]string, 0, 2)
 	if downloadSettings.Mirror {
-		if mirror, ok := fetch.RewriteGithub(downloadSettings.GithubProxy, release.SHA256URL); ok {
-			candidates = append(candidates, mirror)
+		if parsed, err := url.Parse(release.SHA256URL); err == nil {
+			if rewritten := lipconfig.Rewrite(downloadSettings.GithubProxy, parsed); rewritten != nil {
+				candidates = append(candidates, rewritten.String())
+			}
 		}
 	}
 	candidates = append(candidates, release.SHA256URL)

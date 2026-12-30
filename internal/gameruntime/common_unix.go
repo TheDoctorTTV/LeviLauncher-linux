@@ -22,10 +22,10 @@ import (
 	"syscall"
 	"time"
 
+	lipconfig "github.com/LiteLDev/lip/sdk/go/config"
 	"github.com/liteldev/LeviLauncher/internal/apppath"
 	"github.com/liteldev/LeviLauncher/internal/downloader"
 	"github.com/liteldev/LeviLauncher/internal/fsx"
-	"github.com/liteldev/LeviLauncher/internal/pkgcore/fetch"
 	"github.com/liteldev/LeviLauncher/internal/types"
 	"github.com/liteldev/LeviLauncher/internal/utils"
 )
@@ -458,13 +458,15 @@ func downloadWineAsset(ctx context.Context, dest string, asset runtimeAsset, set
 	}
 	update("downloading", 0, 0)
 	if settings.Mirror {
-		if mirror, ok := fetch.RewriteGithub(settings.GithubProxy, asset.url); ok {
-			if err := download(mirror); err == nil {
-				return nil
-			} else if ctx.Err() != nil || errors.Is(err, downloader.ErrBusy) {
-				return err
+		if parsed, err := url.Parse(asset.url); err == nil {
+			if rewritten := lipconfig.Rewrite(settings.GithubProxy, parsed); rewritten != nil {
+				if err := download(rewritten.String()); err == nil {
+					return nil
+				} else if ctx.Err() != nil || errors.Is(err, downloader.ErrBusy) {
+					return err
+				}
+				update("fallback", 0, 0)
 			}
-			update("fallback", 0, 0)
 		}
 	}
 	return download(asset.url)
