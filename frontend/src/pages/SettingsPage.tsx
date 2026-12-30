@@ -64,7 +64,7 @@ import {
   GetInstallerDir,
   GetVersionsDir,
 } from "bindings/github.com/liteldev/LeviLauncher/internal/app/versionservice";
-import { Browser } from "@wailsio/runtime";
+import { Browser, System } from "@wailsio/runtime";
 import * as FileDialog from "@/utils/fileDialog";
 import { useDiagnostics } from "@/utils/DiagnosticsContext";
 import { faqIndexUrl } from "@/utils/troubleshoot";
@@ -1201,7 +1201,7 @@ export const SettingsPage: React.FC = () => {
                               <div className="flex flex-col gap-1">
                                 <p className="text-xs font-bold text-foreground uppercase tracking-wider">
                                   {t("settings.appearance.theme_system_desc", {
-                                    system: System.IsMac() ? "macOS" : "Windows",
+                                    system: System.IsMac() ? "macOS" : System.IsLinux() ? "Linux" : "Windows",
                                   })}
                                 </p>
                               </div>
